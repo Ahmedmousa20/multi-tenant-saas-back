@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.user
+
+# JWT signing keys are generated per environment and must never be committed
+Keys/
+
+# Uploaded product images
+uploads/
+
+# The Angular build copied for deployment (see README: Deploy)
+mtsaas-api/wwwroot/

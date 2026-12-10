@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="mtsaas-api/mtsaas-Webapi.csproj" />
+  <Project Path="mtsaas-core/mtsaas-core.csproj" />
+  <Project Path="mtsaas.application/mtsaas.application.csproj" />
+  <Project Path="mtsaas.infrastructure/mtsaas.infrastructure.csproj" />
+</Solution>
