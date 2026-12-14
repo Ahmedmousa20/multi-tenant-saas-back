@@ -43,6 +43,11 @@ namespace Infrastructure.Persistence.Configuration
                 .WithOne(l => l.Order)
                 .HasForeignKey(l => l.OrderId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasMany(o => o.Comments)
+                .WithOne()
+                .HasForeignKey(comment => comment.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 

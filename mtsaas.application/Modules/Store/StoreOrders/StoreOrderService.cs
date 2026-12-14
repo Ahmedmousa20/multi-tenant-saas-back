@@ -6,19 +6,11 @@ using Core.Tenancy;
 using Infrastructure.Interfaces.Merchant;
 using Services.Error;
 using Services.Helper;
-using System.Text.RegularExpressions;
 
 namespace Services.Modules.Store.StoreOrders
 {
     public class StoreOrderService : IStoreOrderService
     {
-        // Two customers can ask for the next order number at the same moment: the unique index
-        // (tenant_id, order_number) refuses the second one, and it is tried again with the next number.
-        private const int MaxOrderNumberAttempts = 5;
-
-        // Egyptian mobile numbers: 010 / 011 / 012 / 015 + 8 digits
-        private static readonly Regex PhoneRegex = new Regex("^01[0125][0-9]{8}$", RegexOptions.Compiled);
-
         private readonly IOrderRepository _orderRepository;
         private readonly IProductRepository _productRepository;
         private readonly ITenantContext _tenantContext;
@@ -76,7 +68,7 @@ namespace Services.Modules.Store.StoreOrders
                     }
                 };
 
-                await SaveWithNextOrderNumber(order);
+                await _orderRepository.AddWithOrderNumberAsync(order);
 
                 return new OrderConfirmationModel
                 {
@@ -99,32 +91,6 @@ namespace Services.Modules.Store.StoreOrders
 
         #region Private Helper Methods
 
-        private async Task SaveWithNextOrderNumber(Order order)
-        {
-            for (var attempt = 1; ; attempt++)
-            {
-                order.OrderNumber = await _orderRepository.GetNextOrderNumberAsync();
-
-                try
-                {
-                    if (attempt == 1)
-                    {
-                        await _orderRepository.AddAsync(order);
-                    }
-                    else
-                    {
-                        // The order is already attached as "added" by the first attempt.
-                        await _orderRepository.SaveChangesAsync();
-                    }
-                    return;
-                }
-                catch (ConflictException) when (attempt < MaxOrderNumberAttempts)
-                {
-                    // Another order took this number in the meantime: next number.
-                }
-            }
-        }
-
         private static void Normalize(PlaceOrderModel model)
         {
             model.CustomerName = (model.CustomerName ?? string.Empty).Trim();
@@ -133,13 +99,7 @@ namespace Services.Modules.Store.StoreOrders
             model.Address = (model.Address ?? string.Empty).Trim();
             model.Notes = string.IsNullOrWhiteSpace(model.Notes) ? null : model.Notes.Trim();
 
-            // "٠١٠ ١٢٣٤ ٥٦٧٨", "+20 10 1234 5678", "010-1234-5678" -> 01012345678
-            var phone = TextHelper.ToLatinDigits(model.Phone ?? string.Empty);
-            phone = Regex.Replace(phone, "[\\s\\-()]", string.Empty);
-            if (phone.StartsWith("+20")) phone = "0" + phone.Substring(3);
-            else if (phone.StartsWith("0020")) phone = "0" + phone.Substring(4);
-            else if (phone.StartsWith("20") && phone.Length == 12) phone = "0" + phone.Substring(2);
-            model.Phone = phone;
+            model.Phone = TextHelper.NormalizeEgyptianPhone(model.Phone ?? string.Empty);
 
             if (model.CustomerName.Length < 3 || model.City.Length < 2 || model.Address.Length < 5)
                 throw new BusinessValidationException(ErrorMessages.InvalidInput);
@@ -147,7 +107,7 @@ namespace Services.Modules.Store.StoreOrders
             if (model.Quantity < 1 || model.Quantity > PlaceOrderModel.MaxQuantity)
                 throw new BusinessValidationException(ErrorMessages.InvalidInput);
 
-            if (!PhoneRegex.IsMatch(model.Phone))
+            if (!TextHelper.IsEgyptianMobile(model.Phone))
                 throw new BusinessValidationException(ErrorMessages.OrderInvalidPhone);
 
             if (!EgyptGovernorates.All.Contains(model.Governorate))

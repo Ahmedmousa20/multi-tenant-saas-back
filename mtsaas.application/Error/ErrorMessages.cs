@@ -123,7 +123,7 @@ namespace Services.Error
             { FileTypeNotAllowed, "Only JPG, PNG and WEBP images are allowed." },
             { FileTooLarge, "The file is larger than the allowed size." },
             { OrderInvalidStatus, "The order status is invalid." },
-            { OrderDeliveredStatusLocked, "A delivered order can only be changed to returned or cancelled." },
+            { OrderDeliveredStatusLocked, "A delivered order can only be changed to returned, refused, or cancelled." },
             { OrderReportInvalidRange, "The start date must not be after the end date." },
 
             { StoreProductNotAvailable, "This product is no longer available." },

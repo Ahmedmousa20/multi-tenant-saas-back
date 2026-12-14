@@ -7,8 +7,6 @@ using Services.Modules.Merchant.Orders;
 
 namespace WebApi.Controllers.Modules.Merchant
 {
-    // Merchant only. List and details come from the base controller.
-    // The merchant does not add or edit orders (they are placed from the storefront), only changes their status.
     [Authorize(Roles = UserRoles.Merchant)]
     [Route("api/orders")]
     [ApiController]
@@ -24,9 +22,44 @@ namespace WebApi.Controllers.Modules.Merchant
         [HttpPut("{id:int}/status")]
         public async Task<IActionResult> ChangeStatus(int id, [FromBody] OrderStatusModel model)
         {
-            var result = await _orderService.ChangeStatusAsync(id, model.Status);
+            var result = await _orderService.ChangeStatusAsync(id, model);
             var apiResponse = ApiResponse<OrderModel>.Success(result);
             return Ok(apiResponse);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CreateOrder([FromBody] OrderWriteModel model)
+        {
+            var result = await _orderService.CreateOrderAsync(model);
+            return CreatedAtAction(nameof(Get), new { id = result.Id }, ApiResponse<OrderModel>.Success(result));
+        }
+
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> EditOrder(int id, [FromBody] OrderEditModel model)
+            => Ok(ApiResponse<OrderModel>.Success(await _orderService.EditOrderAsync(id, model)));
+
+        [HttpPut("{id:int}/delivery")]
+        public async Task<IActionResult> Deliver(int id, [FromBody] OrderDeliveryModel model)
+            => Ok(ApiResponse<OrderModel>.Success(await _orderService.DeliverAsync(id, model)));
+
+        [HttpPut("{id:int}/collection")]
+        public async Task<IActionResult> UpdateCollection(int id, [FromBody] OrderCollectionModel model)
+            => Ok(ApiResponse<OrderModel>.Success(await _orderService.UpdateCollectionAsync(id, model)));
+
+        [HttpPost("{id:int}/comments")]
+        public async Task<IActionResult> AddComment(int id, [FromBody] OrderCommentWriteModel model)
+        {
+            var userId = User.FindFirst("uid")?.Value;
+            if (userId is null) return Forbid();
+
+            return Ok(ApiResponse<OrderModel>.Success(await _orderService.AddCommentAsync(id, userId, model.Text)));
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteOrder(int id, [FromQuery(Name = "row_version"), Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] uint rowVersion)
+        {
+            await _orderService.DeleteOrderAsync(id, rowVersion);
+            return NoContent();
         }
 
         [HttpGet("dashboard")]

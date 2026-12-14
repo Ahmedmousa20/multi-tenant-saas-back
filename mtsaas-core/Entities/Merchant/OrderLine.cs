@@ -21,5 +21,10 @@ namespace Core.Entities.Merchant
         public decimal UnitPrice { get; set; }
 
         public int Quantity { get; set; }
+
+        public int? DeliveredQuantity { get; set; }
+
+        [StringLength(500)]
+        public string? Specifications { get; set; }
     }
 }

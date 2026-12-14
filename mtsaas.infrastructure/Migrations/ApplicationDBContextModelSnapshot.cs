@@ -93,11 +93,19 @@ namespace Infrastructure.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("address");
 
+                    b.Property<decimal>("CarrierShippingCost")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("carrier_shipping_cost");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("city");
+
+                    b.Property<decimal?>("CollectedAmount")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("collected_amount");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -113,6 +121,10 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("customer_name");
+
+                    b.Property<DateOnly?>("FollowUpDate")
+                        .HasColumnType("date")
+                        .HasColumnName("follow_up_date");
 
                     b.Property<string>("Governorate")
                         .IsRequired()
@@ -140,6 +152,18 @@ namespace Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<DateTime?>("ShippedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("shipped_at");
+
+                    b.Property<int?>("ShippingDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("shipping_day");
+
+                    b.Property<decimal>("ShippingFee")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("shipping_fee");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -181,6 +205,71 @@ namespace Infrastructure.Migrations
                     b.ToTable("orders", (string)null);
                 });
 
+            modelBuilder.Entity("Core.Entities.Merchant.OrderComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("author");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_comments");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_order_comments_order_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_order_comments_tenant_id");
+
+                    b.ToTable("order_comments", (string)null);
+                });
+
             modelBuilder.Entity("Core.Entities.Merchant.OrderLine", b =>
                 {
                     b.Property<int>("Id")
@@ -198,6 +287,10 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("character varying(450)")
                         .HasColumnName("created_by_user_id");
+
+                    b.Property<int?>("DeliveredQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("delivered_quantity");
 
                     b.Property<int>("OrderId")
                         .HasColumnType("integer")
@@ -222,6 +315,11 @@ namespace Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Specifications")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("specifications");
 
                     b.Property<int>("TenantId")
                         .HasColumnType("integer")
@@ -253,6 +351,22 @@ namespace Infrastructure.Migrations
                         .HasDatabaseName("ix_order_lines_tenant_id");
 
                     b.ToTable("order_lines", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Entities.Merchant.OrderNumberCounter", b =>
+                {
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_number");
+
+                    b.HasKey("TenantId")
+                        .HasName("pk_order_number_counters");
+
+                    b.ToTable("order_number_counters", (string)null);
                 });
 
             modelBuilder.Entity("Core.Entities.Merchant.Product", b =>
@@ -791,6 +905,23 @@ namespace Infrastructure.Migrations
                         .HasConstraintName("fk_orders_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("Core.Entities.Merchant.OrderComment", b =>
+                {
+                    b.HasOne("Core.Entities.Merchant.Order", null)
+                        .WithMany("Comments")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_comments_orders_order_id");
+
+                    b.HasOne("Core.Entities.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_comments_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Core.Entities.Merchant.OrderLine", b =>
                 {
                     b.HasOne("Core.Entities.Merchant.Order", "Order")
@@ -817,6 +948,16 @@ namespace Infrastructure.Migrations
                     b.Navigation("Order");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Core.Entities.Merchant.OrderNumberCounter", b =>
+                {
+                    b.HasOne("Core.Entities.Platform.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Core.Entities.Merchant.OrderNumberCounter", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_number_counters_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Core.Entities.Merchant.Product", b =>
@@ -927,6 +1068,8 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Core.Entities.Merchant.Order", b =>
                 {
+                    b.Navigation("Comments");
+
                     b.Navigation("Lines");
                 });
 
