@@ -40,10 +40,12 @@ namespace Services.Mapping
                 .ForMember(destination => destination.Url, options => options.MapFrom(source => UploadPaths.GetUrl(source.TenantId, source.FileName)));
             CreateMap<Product, BaseLookupModel>();
 
-            // Read only: orders are never written from OrderModel.
-            CreateMap<Order, OrderModel>();
+            CreateMap<Order, OrderModel>()
+                .ForMember(destination => destination.Lines, options => options.MapFrom(source => source.Lines.OrderBy(line => line.Id)))
+                .ForMember(destination => destination.Comments, options => options.MapFrom(source => source.Comments.OrderByDescending(comment => comment.Id)));
             CreateMap<OrderLine, OrderLineModel>()
-                .ForMember(destination => destination.LineTotal, options => options.MapFrom(source => source.UnitPrice * source.Quantity));
+                .ForMember(destination => destination.LineTotal, options => options.MapFrom(source => source.UnitPrice * (source.DeliveredQuantity ?? source.Quantity)));
+            CreateMap<OrderComment, OrderCommentModel>();
             #endregion
 
             #region Store

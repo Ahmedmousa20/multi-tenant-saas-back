@@ -12,7 +12,7 @@ using System.Linq.Expressions;
 
 namespace Services.Modules.Merchant.Orders
 {
-    public class OrderService : GenericService<Order, OrderModel, IOrderRepository, OrderFilterParams>, IOrderService
+    public partial class OrderService : GenericService<Order, OrderModel, IOrderRepository, OrderFilterParams>, IOrderService
     {
         private readonly IProductRepository _productRepository;
         private readonly IAppClock _clock;
@@ -34,89 +34,12 @@ namespace Services.Modules.Merchant.Orders
                 if (id <= 0)
                     throw new BusinessValidationException(ErrorMessages.InvalidId);
 
-                var entity = await _repository.GetWithLinesAsync(id);
+                var entity = await _repository.GetWithLinesAsync(id, includeComments: true);
 
                 if (entity == null)
                     throw new NotFoundException(ErrorMessages.NotFound);
 
                 return ConvertToDto(entity);
-            }
-            catch (CustomException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw new ExternalServiceException(ErrorMessages.ServiceUnavailable, ex);
-            }
-        }
-
-        // Status rules:
-        //  - any status can be changed to any other status, except a delivered order:
-        //    it can only become returned or cancelled.
-        // Stock rules:
-        //  - becoming delivered takes the ordered quantities out of the stock (once: StockDeducted);
-        //  - leaving delivered (returned / cancelled) puts them back;
-        //  - returned or cancelled without a delivery does not touch the stock.
-        // The stock may become negative: the merchant is allowed to deliver before updating the stock.
-        public async Task<OrderModel> ChangeStatusAsync(int id, string status)
-        {
-            try
-            {
-                if (id <= 0)
-                    throw new BusinessValidationException(ErrorMessages.InvalidId);
-
-                var newStatus = (status ?? string.Empty).Trim().ToLowerInvariant();
-                if (!OrderStatuses.All.Contains(newStatus))
-                    throw new BusinessValidationException(ErrorMessages.OrderInvalidStatus);
-
-                var order = await _repository.GetWithLinesAsync(id);
-                if (order == null)
-                    throw new NotFoundException(ErrorMessages.NotFound);
-
-                if (order.Status == newStatus)
-                    return ConvertToDto(order);
-
-                if (order.Status == OrderStatuses.Delivered
-                    && newStatus != OrderStatuses.Returned
-                    && newStatus != OrderStatuses.Cancelled)
-                    throw new BusinessValidationException(ErrorMessages.OrderDeliveredStatusLocked);
-
-                await _repository.BeginTransactionAsync();
-                try
-                {
-                    if (newStatus == OrderStatuses.Delivered && !order.StockDeducted)
-                    {
-                        foreach (var line in order.Lines)
-                        {
-                            await _productRepository.AdjustStockAsync(line.ProductId, -line.Quantity);
-                        }
-                        order.StockDeducted = true;
-                    }
-                    else if (newStatus != OrderStatuses.Delivered && order.StockDeducted)
-                    {
-                        foreach (var line in order.Lines)
-                        {
-                            await _productRepository.AdjustStockAsync(line.ProductId, line.Quantity);
-                        }
-                        order.StockDeducted = false;
-                    }
-
-                    order.Status = newStatus;
-
-                    // The order is tracked, so only its changed columns are saved (the lines are not touched).
-                    // If another request changed this order after it was loaded here, the save fails
-                    // (row version) and the stock changes above are rolled back with it.
-                    await _repository.SaveChangesAsync();
-                    await _repository.CommitAsync();
-                }
-                catch
-                {
-                    await _repository.RollbackAsync();
-                    throw;
-                }
-
-                return ConvertToDto(order);
             }
             catch (CustomException)
             {
@@ -157,8 +80,7 @@ namespace Services.Modules.Merchant.Orders
                 if (model == null)
                     throw new BusinessValidationException(ErrorMessages.InvalidInput);
 
-                if (model.DateFrom != null && model.DateTo != null && model.DateFrom > model.DateTo)
-                    throw new BusinessValidationException(ErrorMessages.OrderReportInvalidRange);
+                ValidateRange(model.DateFrom, model.DateTo);
 
                 var filter = AddDateRange(null, model.DateFrom, model.DateTo);
 
@@ -193,23 +115,73 @@ namespace Services.Modules.Merchant.Orders
 
         protected override Expression<Func<Order, bool>>? BuildFilter(OrderFilterParams model)
         {
-            var filter = base.BuildFilter(model);
+            ValidateRange(model.DateFrom, model.DateTo);
+            ValidateRange(model.FollowUpFrom, model.FollowUpTo);
+            var filter = (Expression<Func<Order, bool>>)(_ => true);
 
-            if (model == null)
-                return filter;
-
-            if (model.TodayOnly == true)
+            if (!string.IsNullOrWhiteSpace(model.Search))
             {
-                var today = _clock.Today;
-                return AddDateRange(filter, today, today);
+                var query = TextHelper.ToLatinDigits(model.Search.Trim()).ToLowerInvariant();
+                var phone = TextHelper.NormalizeEgyptianPhone(query);
+                var isInvoice = int.TryParse(query.TrimStart('#'), out var invoice);
+                var hasPhone = phone.Length > 0;
+                filter = filter.AndAlso(order => (isInvoice && order.OrderNumber == invoice)
+                    || order.CustomerName.ToLower().Contains(query) || (hasPhone && order.Phone.Contains(phone)));
             }
 
-            return AddDateRange(filter, model.DateFrom, model.DateTo);
+            if (model.OrderNumber is int number)
+                filter = filter.AndAlso(order => order.OrderNumber == number);
+            if (model.ProductId is int productId)
+                filter = filter.AndAlso(order => order.Lines.Any(line => line.ProductId == productId));
+            if (model.FollowUpFrom is DateOnly followUpFrom)
+                filter = filter.AndAlso(order => order.FollowUpDate >= followUpFrom);
+            if (model.FollowUpTo is DateOnly followUpTo)
+                filter = filter.AndAlso(order => order.FollowUpDate <= followUpTo);
+            if (model.ShippingWeekday is int weekday)
+            {
+                if (weekday is < 0 or > 6)
+                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
+                filter = filter.AndAlso(order => order.ShippingDay == (DayOfWeek)weekday);
+            }
+            if (model.ShippingDate is DateOnly shipped)
+            {
+                ValidateRange(shipped, shipped);
+                var start = _clock.StartOfDayUtc(shipped);
+                var end = _clock.StartOfDayUtc(shipped.AddDays(1));
+                filter = filter.AndAlso(order => order.ShippedAt >= start && order.ShippedAt < end);
+            }
+
+            var name = model.CustomerName?.Trim().ToLowerInvariant();
+            var address = model.Address?.Trim().ToLowerInvariant();
+            var phoneFilter = TextHelper.NormalizeEgyptianPhone(model.Phone ?? "");
+            var status = model.Status?.Trim().ToLowerInvariant();
+            var governorate = model.Governorate?.Trim();
+            if (!string.IsNullOrEmpty(name))
+                filter = filter.AndAlso(order => order.CustomerName.ToLower().Contains(name));
+            if (!string.IsNullOrEmpty(address))
+                filter = filter.AndAlso(order => order.Address.ToLower().Contains(address) || order.City.ToLower().Contains(address));
+            if (!string.IsNullOrEmpty(phoneFilter))
+                filter = filter.AndAlso(order => order.Phone.Contains(phoneFilter));
+            if (!string.IsNullOrEmpty(status))
+                filter = filter.AndAlso(order => order.Status == status);
+            if (!string.IsNullOrEmpty(governorate))
+                filter = filter.AndAlso(order => order.Governorate == governorate);
+
+            var today = _clock.Today;
+            return model.TodayOnly == true
+                ? AddDateRange(filter, today, today)
+                : AddDateRange(filter, model.DateFrom, model.DateTo);
         }
 
         #endregion
 
         #region Private Helper Methods
+
+        private static void ValidateRange(DateOnly? from, DateOnly? to)
+        {
+            if (from > to || to == DateOnly.MaxValue)
+                throw new BusinessValidationException(ErrorMessages.OrderReportInvalidRange);
+        }
 
         // created_at is stored in UTC. A day of the filter is a day of the configured time zone:
         // from 00:00 of dateFrom up to (not including) 00:00 of the day after dateTo.

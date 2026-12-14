@@ -1,6 +1,6 @@
-using Core.Constants;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Core.Constants;
 
 namespace Core.Entities.Merchant
 {
@@ -41,10 +41,24 @@ namespace Core.Entities.Merchant
         [Column(TypeName = "numeric(12,2)")]
         public decimal TotalAmount { get; set; }
 
+        [Column(TypeName = "numeric(12,2)")]
+        public decimal ShippingFee { get; set; }
+
+        [Column(TypeName = "numeric(12,2)")]
+        public decimal CarrierShippingCost { get; set; }
+
+        [Column(TypeName = "numeric(12,2)")]
+        public decimal? CollectedAmount { get; set; }
+
+        public DateTime? ShippedAt { get; set; }
+        public DayOfWeek? ShippingDay { get; set; }
+        public DateOnly? FollowUpDate { get; set; }
+
         // true while the quantities of this order are taken out of the stock.
         // It is what guarantees that a delivery decreases the stock exactly once.
         public bool StockDeducted { get; set; }
 
         public List<OrderLine> Lines { get; set; } = new List<OrderLine>();
+        public List<OrderComment> Comments { get; set; } = new List<OrderComment>();
     }
 }

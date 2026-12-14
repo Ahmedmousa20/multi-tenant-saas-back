@@ -60,6 +60,9 @@ public class ApplicationDBContext : IdentityDbContext<ApplicationUser, Applicati
         builder.ApplyConfiguration(new ProductConfiguration());
         builder.ApplyConfiguration(new OrderConfiguration());
         builder.ApplyConfiguration(new OrderLineConfiguration());
+        builder.Entity<OrderNumberCounter>().HasOne<Tenant>().WithOne()
+            .HasForeignKey<OrderNumberCounter>(counter => counter.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         ConfigureIdentityTableNames(builder);
         ConfigureSharedEntityRules(builder);

@@ -8,7 +8,13 @@ namespace Services.Modules.Merchant.Orders
     public interface IOrderService : IGenericService<Order, OrderModel, OrderFilterParams>
     {
         // Changes the status and applies the stock rules in one transaction.
-        Task<OrderModel> ChangeStatusAsync(int id, string status);
+        Task<OrderModel> ChangeStatusAsync(int id, OrderStatusModel model);
+        Task<OrderModel> CreateOrderAsync(OrderWriteModel model);
+        Task<OrderModel> EditOrderAsync(int id, OrderEditModel model);
+        Task<OrderModel> DeliverAsync(int id, OrderDeliveryModel model);
+        Task<OrderModel> UpdateCollectionAsync(int id, OrderCollectionModel model);
+        Task<OrderModel> AddCommentAsync(int id, string userId, string text);
+        Task DeleteOrderAsync(int id, uint rowVersion);
 
         // Dashboard: number of orders placed today.
         Task<DashboardModel> GetDashboardAsync();
