@@ -4,20 +4,30 @@ using Core.Models.Generic;
 using Core.Models.Merchant;
 using Core.SharedModels.Response;
 using Services.Modules.Merchant.Orders;
+using Services.Modules.Merchant.Products;
 
 namespace WebApi.Controllers.Modules.Merchant
 {
-    [Authorize(Roles = UserRoles.Merchant)]
+    // Staff (MerchantStaff) follow up orders only: list, details, status, delivery and comments.
+    // Creating, editing, deleting, the collected amount and the reports are for the store administrator.
+    [Authorize(Roles = UserRoles.StoreUser)]
     [Route("api/orders")]
     [ApiController]
     public class OrdersController : GenericBaseController<Order, OrderModel, IOrderService, OrderFilterParams>
     {
         private readonly IOrderService _orderService;
+        private readonly IProductService _productService;
 
-        public OrdersController(IOrderService service) : base(service)
+        public OrdersController(IOrderService service, IProductService productService) : base(service)
         {
             _orderService = service;
+            _productService = productService;
         }
+
+        // Product names for the product filter of the orders page (no prices, costs or stock)
+        [HttpGet("products")]
+        public async Task<IActionResult> GetProductOptions()
+            => Ok(ApiResponse<IEnumerable<BaseLookupModel>>.Success(await _productService.GetAllAsLookupAsync()));
 
         [HttpPut("{id:int}/status")]
         public async Task<IActionResult> ChangeStatus(int id, [FromBody] OrderStatusModel model)
@@ -27,6 +37,7 @@ namespace WebApi.Controllers.Modules.Merchant
             return Ok(apiResponse);
         }
 
+        [Authorize(Roles = UserRoles.Merchant)]
         [HttpPost]
         public async Task<IActionResult> CreateOrder([FromBody] OrderWriteModel model)
         {
@@ -34,6 +45,7 @@ namespace WebApi.Controllers.Modules.Merchant
             return CreatedAtAction(nameof(Get), new { id = result.Id }, ApiResponse<OrderModel>.Success(result));
         }
 
+        [Authorize(Roles = UserRoles.Merchant)]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> EditOrder(int id, [FromBody] OrderEditModel model)
             => Ok(ApiResponse<OrderModel>.Success(await _orderService.EditOrderAsync(id, model)));
@@ -42,6 +54,7 @@ namespace WebApi.Controllers.Modules.Merchant
         public async Task<IActionResult> Deliver(int id, [FromBody] OrderDeliveryModel model)
             => Ok(ApiResponse<OrderModel>.Success(await _orderService.DeliverAsync(id, model)));
 
+        [Authorize(Roles = UserRoles.Merchant)]
         [HttpPut("{id:int}/collection")]
         public async Task<IActionResult> UpdateCollection(int id, [FromBody] OrderCollectionModel model)
             => Ok(ApiResponse<OrderModel>.Success(await _orderService.UpdateCollectionAsync(id, model)));
@@ -55,6 +68,7 @@ namespace WebApi.Controllers.Modules.Merchant
             return Ok(ApiResponse<OrderModel>.Success(await _orderService.AddCommentAsync(id, userId, model.Text)));
         }
 
+        [Authorize(Roles = UserRoles.Merchant)]
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteOrder(int id, [FromQuery(Name = "row_version"), Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] uint rowVersion)
         {
@@ -62,6 +76,7 @@ namespace WebApi.Controllers.Modules.Merchant
             return NoContent();
         }
 
+        [Authorize(Roles = UserRoles.Merchant)]
         [HttpGet("dashboard")]
         public async Task<IActionResult> GetDashboard()
         {
@@ -70,6 +85,12 @@ namespace WebApi.Controllers.Modules.Merchant
             return Ok(apiResponse);
         }
 
+        [Authorize(Roles = UserRoles.Merchant)]
+        [HttpPost("overview")]
+        public async Task<IActionResult> GetOverview([FromBody] OrderOverviewFilterModel model)
+            => Ok(ApiResponse<OrderOverviewModel>.Success(await _orderService.GetOverviewAsync(model)));
+
+        [Authorize(Roles = UserRoles.Merchant)]
         [HttpPost("report")]
         public async Task<IActionResult> GetReport([FromBody] OrderReportFilterModel model)
         {

@@ -25,6 +25,13 @@ namespace Infrastructure.Persistence.Configuration
                     Name = RoleNames.Merchant,
                     NormalizedName = "MERCHANT",
                     ConcurrencyStamp = "e4a8b6d0-2f37-4c91-a5e8-6b0c4d2f8a02"
+                },
+                new ApplicationRole
+                {
+                    Id = RoleIds.MerchantStaff,
+                    Name = RoleNames.MerchantStaff,
+                    NormalizedName = "MERCHANTSTAFF",
+                    ConcurrencyStamp = "b2d6f8a4-5c13-4e7a-9f0b-7c1e3a5d9b03"
                 }
             );
             #endregion

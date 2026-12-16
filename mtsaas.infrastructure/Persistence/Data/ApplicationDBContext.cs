@@ -47,6 +47,12 @@ public class ApplicationDBContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<ProductImage> ProductImages { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderLine> OrderLines { get; set; }
+    public DbSet<ShippingSettings> ShippingSettings { get; set; }
+    public DbSet<ShippingGovernorateFee> ShippingGovernorateFees { get; set; }
+    public DbSet<ShippingScheduleEntry> ShippingScheduleEntries { get; set; }
+    public DbSet<ActivityLog> ActivityLogs { get; set; }
+    public DbSet<ProductPriceTier> ProductPriceTiers { get; set; }
+    public DbSet<ProductDailyExpense> ProductDailyExpenses { get; set; }
     #endregion
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -60,6 +66,12 @@ public class ApplicationDBContext : IdentityDbContext<ApplicationUser, Applicati
         builder.ApplyConfiguration(new ProductConfiguration());
         builder.ApplyConfiguration(new OrderConfiguration());
         builder.ApplyConfiguration(new OrderLineConfiguration());
+        builder.ApplyConfiguration<ShippingSettings>(new ShippingConfiguration());
+        builder.ApplyConfiguration<ShippingGovernorateFee>(new ShippingConfiguration());
+        builder.ApplyConfiguration<ShippingScheduleEntry>(new ShippingConfiguration());
+        builder.ApplyConfiguration(new ActivityLogConfiguration());
+        builder.ApplyConfiguration<ProductPriceTier>(new ProductPricingConfiguration());
+        builder.ApplyConfiguration<ProductDailyExpense>(new ProductPricingConfiguration());
         builder.Entity<OrderNumberCounter>().HasOne<Tenant>().WithOne()
             .HasForeignKey<OrderNumberCounter>(counter => counter.TenantId)
             .OnDelete(DeleteBehavior.Cascade);

@@ -16,8 +16,11 @@ public partial class OrderService
     public async Task<OrderModel> CreateOrderAsync(OrderWriteModel model)
     {
         var order = new Order();
+        // No carrier cost sent: the fee of the governorate from the shipping settings.
+        model.CarrierShippingCost ??= await _shippingSettings.GetFeeAsync(model.Governorate);
         await ApplyEditAsync(order, model);
         await _repository.AddWithOrderNumberAsync(order);
+        await _activityLog.LogAsync(ActivityActions.OrderCreated, order);
         return ConvertToDto(order);
     }
 
@@ -27,6 +30,7 @@ public partial class OrderService
         var previousStock = GetDeductedStock(order);
         await ApplyEditAsync(order, model);
         await SaveOrderAsync(order, previousStock);
+        await _activityLog.LogAsync(ActivityActions.OrderEdited, order);
         return ConvertToDto(order);
     }
 
@@ -61,9 +65,11 @@ public partial class OrderService
             order.ShippingDay = _clock.Today.DayOfWeek;
         }
 
+        var previousStatus = order.Status;
         order.Status = status;
         order.StockDeducted = status == OrderStatuses.Delivered;
         await SaveOrderAsync(order, previousStock);
+        await _activityLog.LogAsync(ActivityActions.OrderStatusChanged, order, details: new { from = previousStatus, to = status });
         return ConvertToDto(order);
     }
 
@@ -90,20 +96,30 @@ public partial class OrderService
         ValidateDeliveredItems(order);
 
         var previousStock = GetDeductedStock(order);
+        var previousStatus = order.Status;
         order.ShippingFee = ValidateMoney(model.ShippingFee);
         order.CollectedAmount = ValidateMoney(model.CollectedAmount!.Value);
         order.Status = OrderStatuses.Delivered;
         order.StockDeducted = true;
         UpdateTotal(order);
         await SaveOrderAsync(order, previousStock);
+        await _activityLog.LogAsync(ActivityActions.OrderStatusChanged, order, details: new
+        {
+            from = previousStatus,
+            to = OrderStatuses.Delivered,
+            total = order.TotalAmount,
+            collected = order.CollectedAmount,
+        });
         return ConvertToDto(order);
     }
 
     public async Task<OrderModel> UpdateCollectionAsync(int id, OrderCollectionModel model)
     {
         var order = await LoadOrderAsync(id, model.RowVersion, includeComments: true);
+        var previous = order.CollectedAmount;
         order.CollectedAmount = ValidateMoney(model.CollectedAmount!.Value);
         await _repository.SaveChangesAsync();
+        await _activityLog.LogAsync(ActivityActions.OrderCollectionChanged, order, details: new { from = previous, to = order.CollectedAmount });
         return ConvertToDto(order);
     }
 
@@ -129,6 +145,7 @@ public partial class OrderService
         // Deleting an invoice has no physical effect on items already delivered.
         _repository.Remove(order);
         await _repository.SaveChangesAsync();
+        await _activityLog.LogAsync(ActivityActions.OrderDeleted, order, details: new { total = order.TotalAmount });
     }
 
     private async Task<Order> LoadOrderAsync(int id, uint? rowVersion = null, bool includeComments = false)

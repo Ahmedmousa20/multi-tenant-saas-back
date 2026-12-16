@@ -19,6 +19,9 @@ namespace Services.Modules.Merchant.Orders
         // Dashboard: number of orders placed today.
         Task<DashboardModel> GetDashboardAsync();
 
+        // Overview: orders per status in a date range and orders per day for the chart.
+        Task<OrderOverviewModel> GetOverviewAsync(OrderOverviewFilterModel model);
+
         // Report: number of orders in a date range, optionally for one category.
         Task<OrderReportModel> GetReportAsync(OrderReportFilterModel model);
     }

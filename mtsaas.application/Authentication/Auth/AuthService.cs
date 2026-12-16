@@ -7,28 +7,36 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Services.Error;
 using Services.JwtSetting;
+using Services.Modules.Merchant.ActivityLogs;
+using Services.Tenancy;
 
 namespace Services.Authentication.Auth
 {
-    // One login for both areas. The host decides who may log in:
-    // the platform host accepts the platform owner only, a tenant host accepts the accounts of that tenant only.
+    // One login for everyone, on the platform (admin) host: the platform owner, and merchants with their staff.
+    // The store of a merchant account comes from the account. Store subdomains are storefront only: no login there.
     public class AuthService : IAuthService
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ICreateToken _createToken;
         private readonly ITenantContext _tenantContext;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IActivityLogService _activityLog;
+        private readonly ITenantResolver _tenantResolver;
 
         public AuthService(
             UserManager<ApplicationUser> userManager,
             ICreateToken createToken,
             ITenantContext tenantContext,
-            IHttpContextAccessor httpContextAccessor)
+            IHttpContextAccessor httpContextAccessor,
+            IActivityLogService activityLog,
+            ITenantResolver tenantResolver)
         {
+            _tenantResolver = tenantResolver;
             _userManager = userManager;
             _createToken = createToken;
             _tenantContext = tenantContext;
             _httpContextAccessor = httpContextAccessor;
+            _activityLog = activityLog;
         }
 
         public async Task<AuthModel> LoginAsync(LoginModel model)
@@ -38,10 +46,26 @@ namespace Services.Authentication.Auth
             if (user == null)
                 throw new AuthenticationException(ErrorMessages.UserNameOrPasswordInvalid);
 
+            // 5 wrong passwords in a row lock the account for 15 minutes (Identity lockout, Program.cs),
+            // so a bot cannot keep guessing the password of one account.
+            if (!user.LockoutEnabled)
+                await _userManager.SetLockoutEnabledAsync(user, true);
+
+            if (await _userManager.IsLockedOutAsync(user))
+                throw new TooManyRequestsException(ErrorMessages.AccountLocked);
+
             var isAuthenticated = await _userManager.CheckPasswordAsync(user, model.Password);
 
             if (!isAuthenticated)
+            {
+                await _userManager.AccessFailedAsync(user);
+                if (await _userManager.IsLockedOutAsync(user))
+                    throw new TooManyRequestsException(ErrorMessages.AccountLocked);
+
                 throw new AuthenticationException(ErrorMessages.UserNameOrPasswordInvalid);
+            }
+
+            await _userManager.ResetAccessFailedCountAsync(user);
 
             // An account of another host gets the same answer as a wrong password,
             // so nobody can find out on which store a user name exists.
@@ -52,11 +76,12 @@ namespace Services.Authentication.Auth
                 throw new ForbiddenException(ErrorMessages.UserNotActive);
 
             // The tenant was deactivated by the platform owner (unpaid subscription).
-            if (_tenantContext.HostType == HostType.Tenant && !_tenantContext.IsTenantActive)
+            if (user.TenantId != null && !_tenantContext.IsTenantActive)
                 throw new ForbiddenException(ErrorMessages.SubscriptionSuspended);
 
             user.LastLoginDate = DateTime.UtcNow;
             await _userManager.UpdateAsync(user);
+            await _activityLog.LogLoginAsync(user);
 
             await GenerateAuthCookies(user);
             return await GenerateAuthResponse(user);
@@ -123,14 +148,15 @@ namespace Services.Authentication.Auth
             switch (_tenantContext.HostType)
             {
                 case HostType.Platform:
-                    return user.TenantId == null
-                        && await _userManager.IsInRoleAsync(user, RoleNames.PlatformOwner);
+                    var isOwner = await _userManager.IsInRoleAsync(user, RoleNames.PlatformOwner);
+                    if (user.TenantId == null)
+                        return isOwner;
 
-                case HostType.Tenant:
-                    return user.TenantId != null
-                        && user.TenantId == _tenantContext.TenantId;
+                    // A merchant or staff account: from here on the request works on its store
+                    return !isOwner && await _tenantResolver.UseUserTenantAsync(user.TenantId.Value);
 
                 default:
+                    // Store subdomains (and unknown hosts) have no login
                     return false;
             }
         }

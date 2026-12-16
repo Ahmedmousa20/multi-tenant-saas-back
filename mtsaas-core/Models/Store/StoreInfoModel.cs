@@ -7,5 +7,8 @@ namespace Core.Models.Store
         public string HostType { get; set; } = string.Empty;
         public string? BrandName { get; set; }
         public bool IsActive { get; set; }
+
+        // Public key of the order form CAPTCHA (Cloudflare Turnstile). null = no CAPTCHA.
+        public string? CaptchaSiteKey { get; set; }
     }
 }

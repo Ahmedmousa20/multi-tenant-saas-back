@@ -21,6 +21,7 @@ using Services.Seed;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using WebApi.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,38 +67,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 // The tenant is resolved from the request host. Behind a reverse proxy the original host arrives in X-Forwarded-Host.
-// Only proxies on the same machine are trusted by default.
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-});
-
-// Basic protection of the public "place order" end point: a limited number of orders
-// per client address and store in a time window. The other end points are not limited.
-var publicOrdersPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:PublicOrders:PermitLimit") ?? 10;
-var publicOrdersWindowMinutes = builder.Configuration.GetValue<int?>("RateLimiting:PublicOrders:WindowMinutes") ?? 10;
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        var response = ApiResponse<object>.Fail(ErrorMessages.TooManyRequests, ErrorMessages.GetDefaultMessage(ErrorMessages.TooManyRequests));
-        await context.HttpContext.Response.WriteAsJsonAsync(response, cancellationToken);
-    };
-    options.AddPolicy(RateLimitPolicies.PublicOrders, httpContext =>
-    {
-        // Behind a reverse proxy the client address comes from X-Forwarded-For (UseForwardedHeaders below).
-        var clientAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        var partitionKey = $"{httpContext.Request.Host.Host}|{clientAddress}";
-
-        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = publicOrdersPermitLimit,
-            Window = TimeSpan.FromMinutes(publicOrdersWindowMinutes),
-            QueueLimit = 0
-        });
-    });
-});
+// Only proxies on the same machine (or listed in "ReverseProxy") are trusted: see Security/ApiProtectionExtensions.cs.
+// Protection against bots and abuse: rate limits (every API call, login, public orders), request size limits,
+// CAPTCHA of the order form, security headers and the CSRF origin check.
+builder.Services.AddApiProtection(builder.Configuration);
 
 builder.Services.AddMemoryCache();
 // Middleware to handle forbidden responses from unauthorized requests
@@ -121,6 +94,11 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     options.Password.RequireLowercase = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireNonAlphanumeric = false;
+
+    // 5 wrong passwords in a row lock the account for 15 minutes (checked in AuthService.LoginAsync)
+    options.Lockout.AllowedForNewUsers = true;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 })
     .AddRoles<ApplicationRole>()
     .AddEntityFrameworkStores<ApplicationDBContext>();
@@ -185,6 +163,7 @@ await app.SeedPlatformOwnerAsync();
 // Configure the HTTP request pipeline.
 
 app.UseForwardedHeaders();
+app.UseApiProtection(app.Environment);
 
 if (app.Environment.IsDevelopment())
 {

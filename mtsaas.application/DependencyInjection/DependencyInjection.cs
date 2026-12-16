@@ -18,7 +18,10 @@ using Services.FileUpload;
 using Services.Helper;
 using Services.JwtSetting;
 using Services.Modules.Merchant.Categories;
+using Services.Modules.Merchant.ActivityLogs;
 using Services.Modules.Merchant.Orders;
+using Services.Modules.Merchant.Shipping;
+using Services.Modules.Merchant.Staff;
 using Services.Modules.Merchant.Products;
 using Services.Modules.Store.StoreOrders;
 using Services.Modules.Store.StorePages;
@@ -82,6 +85,9 @@ public static class DependencyInjection
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IActivityLogService, ActivityLogService>();
+        services.AddScoped<IShippingSettingsService, ShippingSettingsService>();
+        services.AddScoped<IStaffService, StaffService>();
         #endregion
 
         #region Store

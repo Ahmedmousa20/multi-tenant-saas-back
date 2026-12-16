@@ -7,6 +7,7 @@ namespace Services.Tenancy
     // {PlatformSubdomain}.{BaseDomain}  -> platform owner area
     // {subdomain}.{BaseDomain}          -> the tenant that owns this subdomain
     // anything else                     -> unknown host
+    // Merchants and their staff sign in on the platform host too: their store comes from their account (UseUserTenantAsync).
     public class TenantResolver : ITenantResolver
     {
         private readonly ITenantRepository _tenantRepository;
@@ -50,6 +51,16 @@ namespace Services.Tenancy
                 return;
 
             _tenantContext.SetTenant(tenant.Id, tenant.Subdomain, tenant.BrandName, tenant.IsActive);
+        }
+
+        public async Task<bool> UseUserTenantAsync(int tenantId)
+        {
+            var tenant = await _tenantRepository.GetByIdAsync(tenantId);
+            if (tenant == null)
+                return false;
+
+            _tenantContext.SetUserTenant(tenant.Id, tenant.Subdomain, tenant.BrandName, tenant.IsActive);
+            return true;
         }
     }
 }

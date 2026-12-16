@@ -1,4 +1,6 @@
 using Core.Entities.Merchant;
+using Core.Models.Merchant;
+using System.Linq.Expressions;
 using Core.Constants;
 using Core.Exceptions;
 using Infrastructure.Interfaces.Merchant;
@@ -48,5 +50,35 @@ namespace Infrastructure.Repository.Merchant
             .Where(user => user.Id == userId && user.TenantId == Context.CurrentTenantId)
             .Select(user => user.UserName)
             .SingleOrDefaultAsync();
+    
+        public async Task<Dictionary<string, int>> CountByStatusAsync(Expression<Func<Order, bool>> filter)
+            => await Context.Orders.Where(filter)
+                .GroupBy(order => order.Status)
+                .Select(group => new { Status = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(row => row.Status, row => row.Count);
+
+        public Task<List<DateTime>> GetCreatedAtAsync(Expression<Func<Order, bool>> filter)
+            => Context.Orders.Where(filter).Select(order => order.CreatedAt).ToListAsync();
+
+        public Task<List<ProductOrderFact>> GetProductFactsAsync(int productId, DateTime? fromUtc, DateTime? toUtc)
+        {
+            var lines = Context.OrderLines.Where(line => line.ProductId == productId);
+            if (fromUtc != null)
+                lines = lines.Where(line => line.Order!.CreatedAt >= fromUtc);
+            if (toUtc != null)
+                lines = lines.Where(line => line.Order!.CreatedAt < toUtc);
+
+            return lines.Select(line => new ProductOrderFact
+            {
+                OrderId = line.OrderId,
+                CreatedAt = line.Order!.CreatedAt,
+                Status = line.Order.Status,
+                Quantity = line.Quantity,
+                DeliveredQuantity = line.DeliveredQuantity,
+                UnitPrice = line.UnitPrice,
+                CarrierShippingCost = line.Order.CarrierShippingCost,
+                OrderProductsTotal = line.Order.Lines.Sum(other => other.UnitPrice * (other.DeliveredQuantity ?? other.Quantity)),
+            }).ToListAsync();
+        }
     }
 }

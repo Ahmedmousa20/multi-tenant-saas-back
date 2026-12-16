@@ -6,15 +6,23 @@ using Core.Models.Merchant;
 using Infrastructure.Interfaces.Merchant;
 using Services.Error;
 using Services.FileUpload;
+using Core.Constants;
+using Infrastructure.Interfaces;
 using Services.Generic;
+using Services.Helper;
+using Services.Modules.Merchant.ActivityLogs;
 using System.Linq.Expressions;
 
 namespace Services.Modules.Merchant.Products
 {
-    public class ProductService : GenericService<Product, ProductModel, IProductRepository, ProductFilterParams>, IProductService
+    public partial class ProductService : GenericService<Product, ProductModel, IProductRepository, ProductFilterParams>, IProductService
     {
         private readonly ICategoryRepository _categoryRepository;
         private readonly IFileUploadService _fileUploadService;
+        private readonly IOrderRepository _orderRepository;
+        private readonly IGenericRepository<ProductDailyExpense> _expenseRepository;
+        private readonly IActivityLogService _activityLog;
+        private readonly IAppClock _clock;
 
         // Files of the images removed by the current update. Deleted from the disk after the save succeeds.
         private readonly List<string> _removedImageFiles = new List<string>();
@@ -23,10 +31,18 @@ namespace Services.Modules.Merchant.Products
             IProductRepository repository,
             IMapper mapper,
             ICategoryRepository categoryRepository,
-            IFileUploadService fileUploadService) : base(repository, mapper)
+            IFileUploadService fileUploadService,
+            IOrderRepository orderRepository,
+            IGenericRepository<ProductDailyExpense> expenseRepository,
+            IActivityLogService activityLog,
+            IAppClock clock) : base(repository, mapper)
         {
             _categoryRepository = categoryRepository;
             _fileUploadService = fileUploadService;
+            _orderRepository = orderRepository;
+            _expenseRepository = expenseRepository;
+            _activityLog = activityLog;
+            _clock = clock;
         }
 
         public override async Task<ProductModel> GetByIdAsync(int id)
@@ -36,7 +52,7 @@ namespace Services.Modules.Merchant.Products
                 if (id <= 0)
                     throw new BusinessValidationException(ErrorMessages.InvalidId);
 
-                var products = await _repository.GetWithIncludesAndCondition(p => p.Id == id, p => p.Category!, p => p.Images);
+                var products = await _repository.GetWithIncludesAndCondition(p => p.Id == id, p => p.Category!, p => p.Images, p => p.PriceTiers);
                 var entity = products.FirstOrDefault();
 
                 if (entity == null)
@@ -65,6 +81,14 @@ namespace Services.Modules.Merchant.Products
                 _fileUploadService.Remove(fileName);
             }
 
+            await _activityLog.LogAsync(ActivityActions.ProductEdited, subject: result.Name);
+            return result;
+        }
+
+        public override async Task<ProductModel> AddAsync(ProductModel dto)
+        {
+            var result = await base.AddAsync(dto);
+            await _activityLog.LogAsync(ActivityActions.ProductCreated, subject: result.Name);
             return result;
         }
 
@@ -81,13 +105,14 @@ namespace Services.Modules.Merchant.Products
         {
             if (id is not int productId) return null;
 
-            var products = await _repository.GetWithIncludesAndCondition(p => p.Id == productId, p => p.Images);
+            var products = await _repository.GetWithIncludesAndCondition(p => p.Id == productId, p => p.Images, p => p.PriceTiers);
             return products.FirstOrDefault();
         }
 
         protected override async Task ValidateEntityForCreation(ProductModel dto)
         {
             Normalize(dto);
+            await ValidateSku(dto.Sku, null);
             await ValidateCategory(dto.CategoryId, mustBeActive: true);
             await ValidateNewImages(dto.Images.Select(image => image.FileName).ToList());
         }
@@ -95,6 +120,7 @@ namespace Services.Modules.Merchant.Products
         protected override async Task ValidateEntityForUpdate(ProductModel dto, Product existingEntity)
         {
             Normalize(dto);
+            await ValidateSku(dto.Sku, existingEntity.Id);
 
             // A product can stay in a category that was deactivated later, but cannot be moved to an inactive one.
             await ValidateCategory(dto.CategoryId, mustBeActive: dto.CategoryId != existingEntity.CategoryId);
@@ -114,6 +140,9 @@ namespace Services.Modules.Merchant.Products
 
             entity.Images = dto.Images
                 .Select((image, index) => new ProductImage { FileName = image.FileName, SortOrder = index })
+                .ToList();
+            entity.PriceTiers = dto.PriceTiers
+                .Select(tier => new ProductPriceTier { Quantity = tier.Quantity, Price = tier.Price })
                 .ToList();
 
             return entity;
@@ -146,6 +175,30 @@ namespace Services.Modules.Merchant.Products
                     existingImage.SortOrder = index;
                 }
             }
+
+            // Price tiers: matched by quantity, which is unique per product.
+            var requestedTiers = dto.PriceTiers.ToDictionary(tier => tier.Quantity, tier => tier.Price);
+            foreach (var tier in entity.PriceTiers.ToList())
+            {
+                if (requestedTiers.Remove(tier.Quantity, out var price))
+                    tier.Price = price;
+                else
+                    entity.PriceTiers.Remove(tier);
+            }
+            foreach (var (quantity, price) in requestedTiers)
+                entity.PriceTiers.Add(new ProductPriceTier { Quantity = quantity, Price = price });
+        }
+
+        protected override Expression<Func<Product, bool>>? BuildFilter(ProductFilterParams model)
+        {
+            var filter = base.BuildFilter(model);
+            var search = model.Search?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(search))
+                return filter;
+
+            Expression<Func<Product, bool>> searchFilter = p => p.Name.ToLower().Contains(search)
+                || (p.Sku != null && p.Sku.ToLower().Contains(search));
+            return filter == null ? searchFilter : filter.AndAlso(searchFilter);
         }
 
         #endregion
@@ -157,6 +210,17 @@ namespace Services.Modules.Merchant.Products
             dto.Name = (dto.Name ?? string.Empty).Trim();
             dto.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
             dto.Images ??= new List<ProductImageModel>();
+            dto.PriceTiers ??= new List<ProductPriceTierModel>();
+            dto.Sku = string.IsNullOrWhiteSpace(dto.Sku) ? null : dto.Sku.Trim();
+
+            if (dto.UnitCost < 0 || decimal.Round(dto.UnitCost, 2) != dto.UnitCost)
+                throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+            if (dto.PriceTiers.Any(tier => tier is null || tier.Quantity is < 1 or > 100_000
+                    || tier.Price < 0 || tier.Price > 99_999_999.99m || decimal.Round(tier.Price, 2) != tier.Price)
+                || dto.PriceTiers.Select(tier => tier.Quantity).Distinct().Count() != dto.PriceTiers.Count
+                || dto.PriceTiers.Count > 20)
+                throw new BusinessValidationException(ErrorMessages.InvalidInput);
 
             if (dto.Name.Length == 0)
                 throw new BusinessValidationException(ErrorMessages.InvalidInput);
@@ -164,6 +228,16 @@ namespace Services.Modules.Merchant.Products
             var fileNames = dto.Images.Select(image => image.FileName).ToList();
             if (fileNames.Distinct().Count() != fileNames.Count)
                 throw new BusinessValidationException(ErrorMessages.InvalidInput);
+        }
+
+        private async Task ValidateSku(string? sku, int? productId)
+        {
+            if (sku == null)
+                return;
+
+            var lowered = sku.ToLower();
+            if (await _repository.AnyAsync(p => p.Id != productId && p.Sku != null && p.Sku.ToLower() == lowered))
+                throw new ConflictException(ErrorMessages.ProductSkuExists);
         }
 
         private async Task ValidateCategory(int categoryId, bool mustBeActive)

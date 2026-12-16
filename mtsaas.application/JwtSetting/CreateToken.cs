@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Services.Certificates;
 using Services.Error;
+using Infrastructure.Interfaces.Platform;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
@@ -19,14 +20,17 @@ namespace Services.JwtSetting
         private readonly SigningAudienceCertificate _signingAudienceCertificate;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ITenantContext _tenantContext;
+        private readonly ITenantRepository _tenantRepository;
 
         public CreateToken(
             UserManager<ApplicationUser> userManager,
             IOptions<JWT> jwt,
             SigningAudienceCertificate signingAudienceCertificate,
             IHttpContextAccessor httpContextAccessor,
-            ITenantContext tenantContext)
+            ITenantContext tenantContext,
+            ITenantRepository tenantRepository)
         {
+            _tenantRepository = tenantRepository;
             _userManager = userManager;
             _jwt = jwt.Value;
             _signingAudienceCertificate = signingAudienceCertificate;
@@ -67,6 +71,23 @@ namespace Services.JwtSetting
         {
             var roleNames = await _userManager.GetRolesAsync(user);
 
+            // The store of the account, for the brand name and the storefront link of the dashboard.
+            // The request context has it after login; a token refresh loads it.
+            string? brandName = null, subdomain = null;
+            if (user.TenantId != null)
+            {
+                if (_tenantContext.TenantId == user.TenantId)
+                {
+                    brandName = _tenantContext.BrandName;
+                    subdomain = _tenantContext.Subdomain;
+                }
+                else if (await _tenantRepository.GetByIdAsync(user.TenantId.Value) is { } tenant)
+                {
+                    brandName = tenant.BrandName;
+                    subdomain = tenant.Subdomain;
+                }
+            }
+
             var claims = new List<Claim>
             {
                 new Claim("version", user.UserUpdateVersion),
@@ -74,7 +95,8 @@ namespace Services.JwtSetting
                 new Claim("user_name", user.UserName ?? string.Empty),
                 new Claim("role_name", roleNames.FirstOrDefault() ?? string.Empty),
                 new Claim("tenant_id", user.TenantId?.ToString() ?? string.Empty),
-                new Claim("brand_name", _tenantContext.BrandName ?? string.Empty),
+                new Claim("brand_name", brandName ?? string.Empty),
+                new Claim("subdomain", subdomain ?? string.Empty),
             };
 
             claims.AddRange(roleNames.Select(roleName => new Claim("roles", roleName)));

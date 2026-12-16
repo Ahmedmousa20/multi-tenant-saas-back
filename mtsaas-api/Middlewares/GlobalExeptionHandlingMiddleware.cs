@@ -61,6 +61,10 @@ namespace Middlewares
             return exception switch
             {
                 CustomException customEx => (customEx.StatusCode, customEx.Message),
+                // Body over the size limit (Security/ApiProtectionExtensions.cs) or a broken request
+                BadHttpRequestException badRequest when badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge
+                    => (HttpStatusCode.RequestEntityTooLarge, ErrorMessages.RequestTooLarge),
+                BadHttpRequestException badRequest => ((HttpStatusCode)badRequest.StatusCode, ErrorMessages.BadRequest_InvalidArgument),
                 ArgumentNullException => (HttpStatusCode.BadRequest, ErrorMessages.BadRequest_MissingParameter),
                 ArgumentException => (HttpStatusCode.BadRequest, ErrorMessages.BadRequest_InvalidArgument),
                 UnauthorizedAccessException => (HttpStatusCode.Unauthorized, ErrorMessages.Auth_AccessDenied),

@@ -8,6 +8,8 @@ using Infrastructure.Interfaces.Merchant;
 using Services.Error;
 using Services.Generic;
 using Services.Helper;
+using Services.Modules.Merchant.ActivityLogs;
+using Services.Modules.Merchant.Shipping;
 using System.Linq.Expressions;
 
 namespace Services.Modules.Merchant.Orders
@@ -16,15 +18,21 @@ namespace Services.Modules.Merchant.Orders
     {
         private readonly IProductRepository _productRepository;
         private readonly IAppClock _clock;
+        private readonly IActivityLogService _activityLog;
+        private readonly IShippingSettingsService _shippingSettings;
 
         public OrderService(
             IOrderRepository repository,
             IMapper mapper,
             IProductRepository productRepository,
-            IAppClock clock) : base(repository, mapper)
+            IAppClock clock,
+            IActivityLogService activityLog,
+            IShippingSettingsService shippingSettings) : base(repository, mapper)
         {
             _productRepository = productRepository;
             _clock = clock;
+            _activityLog = activityLog;
+            _shippingSettings = shippingSettings;
         }
 
         public override async Task<OrderModel> GetByIdAsync(int id)
@@ -61,6 +69,54 @@ namespace Services.Modules.Merchant.Orders
                 return new DashboardModel
                 {
                     TodayOrdersCount = await _repository.CountAsync(filter)
+                };
+            }
+            catch (CustomException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new ExternalServiceException(ErrorMessages.ServiceUnavailable, ex);
+            }
+        }
+
+        public async Task<OrderOverviewModel> GetOverviewAsync(OrderOverviewFilterModel model)
+        {
+            try
+            {
+                model ??= new OrderOverviewFilterModel();
+                var today = _clock.Today;
+                var dateFrom = model.DateFrom ?? model.DateTo ?? today;
+                var dateTo = model.DateTo ?? dateFrom;
+                var chartTo = model.ChartTo ?? today;
+                var chartFrom = model.ChartFrom ?? chartTo.AddDays(-29);
+                ValidateRange(dateFrom, dateTo);
+                ValidateRange(chartFrom, chartTo);
+                if (chartTo.DayNumber - chartFrom.DayNumber > 366)
+                    throw new BusinessValidationException(ErrorMessages.OrderReportInvalidRange);
+
+                Expression<Func<Order, bool>> productFilter = _ => true;
+                if (model.ProductId is int productId)
+                    productFilter = order => order.Lines.Any(line => line.ProductId == productId);
+
+                var counts = await _repository.CountByStatusAsync(AddDateRange(productFilter, dateFrom, dateTo)!);
+                var created = await _repository.GetCreatedAtAsync(AddDateRange(productFilter, chartFrom, chartTo)!);
+                var perDay = created.GroupBy(_clock.ToLocalDate).ToDictionary(group => group.Key, group => group.Count());
+
+                return new OrderOverviewModel
+                {
+                    DateFrom = dateFrom,
+                    DateTo = dateTo,
+                    Total = counts.Values.Sum(),
+                    StatusCounts = OrderStatuses.All.ToDictionary(status => status, status => counts.GetValueOrDefault(status)),
+                    ChartFrom = chartFrom,
+                    ChartTo = chartTo,
+                    ChartTotal = created.Count,
+                    Daily = Enumerable.Range(0, chartTo.DayNumber - chartFrom.DayNumber + 1)
+                        .Select(offset => chartFrom.AddDays(offset))
+                        .Select(day => new DailyCountModel { Date = day, Count = perDay.GetValueOrDefault(day) })
+                        .ToList(),
                 };
             }
             catch (CustomException)
