@@ -11,6 +11,9 @@ namespace Services.Helper
 
         // The UTC moment at which the given local day starts.
         DateTime StartOfDayUtc(DateOnly day);
+
+        // The local day of a UTC moment.
+        DateOnly ToLocalDate(DateTime utc);
     }
 
     public class AppClock : IAppClock
@@ -35,5 +38,8 @@ namespace Services.Helper
             var localStart = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
             return TimeZoneInfo.ConvertTimeToUtc(localStart, _timeZone);
         }
+
+        public DateOnly ToLocalDate(DateTime utc)
+            => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _timeZone));
     }
 }

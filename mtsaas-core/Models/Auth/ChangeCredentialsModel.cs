@@ -6,6 +6,7 @@ namespace Core.Models.Auth
     public class ChangeCredentialsModel
     {
         [Required]
+        [StringLength(128)]
         public string CurrentPassword { get; set; } = string.Empty;
 
         [StringLength(50, MinimumLength = 3)]

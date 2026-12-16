@@ -12,8 +12,15 @@ namespace Core.Models.Merchant
         [StringLength(4000)]
         public string? Description { get; set; }
 
+        [StringLength(64)]
+        public string? Sku { get; set; }
+
         [Range(0, 9999999)]
         public decimal Price { get; set; }
+
+        // What one piece costs the store.
+        [Range(0, 9999999)]
+        public decimal UnitCost { get; set; }
 
         [Range(1, int.MaxValue)]
         public int CategoryId { get; set; }
@@ -27,6 +34,15 @@ namespace Core.Models.Merchant
 
         // In display order. The first image is the main one.
         public List<ProductImageModel> Images { get; set; } = new List<ProductImageModel>();
+
+        // Quantity packages, by quantity.
+        public List<ProductPriceTierModel> PriceTiers { get; set; } = new List<ProductPriceTierModel>();
+    }
+
+    public class ProductCountsModel
+    {
+        public int Active { get; set; }
+        public int Archived { get; set; }
     }
 
     public class ProductImageModel

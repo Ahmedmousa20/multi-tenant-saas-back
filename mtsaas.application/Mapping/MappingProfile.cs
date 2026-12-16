@@ -32,10 +32,13 @@ namespace Services.Mapping
             // and the category is chosen by category_id.
             CreateMap<ProductModel, Product>().IgnoreBaseFields()
                 .ForMember(destination => destination.Images, options => options.Ignore())
+                .ForMember(destination => destination.PriceTiers, options => options.Ignore())
                 .ForMember(destination => destination.Category, options => options.Ignore());
             CreateMap<Product, ProductModel>()
                 .ForMember(destination => destination.CategoryName, options => options.MapFrom(source => source.Category != null ? source.Category.Name : null))
-                .ForMember(destination => destination.Images, options => options.MapFrom(source => source.Images.OrderBy(image => image.SortOrder)));
+                .ForMember(destination => destination.Images, options => options.MapFrom(source => source.Images.OrderBy(image => image.SortOrder)))
+                .ForMember(destination => destination.PriceTiers, options => options.MapFrom(source => source.PriceTiers.OrderBy(tier => tier.Quantity)));
+            CreateMap<ProductPriceTier, ProductPriceTierModel>();
             CreateMap<ProductImage, ProductImageModel>()
                 .ForMember(destination => destination.Url, options => options.MapFrom(source => UploadPaths.GetUrl(source.TenantId, source.FileName)));
             CreateMap<Product, BaseLookupModel>();

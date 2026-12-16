@@ -1,5 +1,6 @@
 using Core.Entities.Platform;
 using Microsoft.AspNetCore.Identity;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Core.Models.Auth
@@ -13,6 +14,10 @@ namespace Core.Models.Auth
         public Tenant? Tenant { get; set; }
 
         public string? RoleId { get; set; }
+
+        // The name shown in the staff list and the activity log. Null for accounts created before it existed.
+        [StringLength(150)]
+        public string? FullName { get; set; }
 
         public bool IsActive { get; set; } = true;
 

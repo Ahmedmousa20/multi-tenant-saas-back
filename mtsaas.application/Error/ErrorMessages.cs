@@ -58,6 +58,11 @@ namespace Services.Error
         public const string OrderInvalidStatus = "ORDER_INVALID_STATUS";
         public const string OrderDeliveredStatusLocked = "ORDER_DELIVERED_STATUS_LOCKED";
         public const string OrderReportInvalidRange = "ORDER_REPORT_INVALID_RANGE";
+        public const string StaffInvalidEmail = "STAFF_INVALID_EMAIL";
+        public const string StaffEmailExists = "STAFF_EMAIL_EXISTS";
+        public const string StaffCannotChangeSelf = "STAFF_CANNOT_CHANGE_SELF";
+        public const string StaffLastAdmin = "STAFF_LAST_ADMIN";
+        public const string ProductSkuExists = "PRODUCT_SKU_EXISTS";
         #endregion
 
         #region Storefront
@@ -65,6 +70,11 @@ namespace Services.Error
         public const string OrderInvalidPhone = "ORDER_INVALID_PHONE";
         public const string OrderInvalidGovernorate = "ORDER_INVALID_GOVERNORATE";
         public const string TooManyRequests = "TOO_MANY_REQUESTS";
+        public const string CaptchaFailed = "CAPTCHA_FAILED";
+        public const string OrderPhoneLimit = "ORDER_PHONE_LIMIT";
+        public const string AccountLocked = "AUTH_ACCOUNT_LOCKED";
+        public const string RequestOriginRejected = "REQUEST_ORIGIN_REJECTED";
+        public const string RequestTooLarge = "REQUEST_TOO_LARGE";
         #endregion
 
         #region System Error Keys
@@ -125,11 +135,21 @@ namespace Services.Error
             { OrderInvalidStatus, "The order status is invalid." },
             { OrderDeliveredStatusLocked, "A delivered order can only be changed to returned, refused, or cancelled." },
             { OrderReportInvalidRange, "The start date must not be after the end date." },
+            { StaffInvalidEmail, "Enter a valid email address." },
+            { StaffEmailExists, "Another account already uses this email." },
+            { StaffCannotChangeSelf, "You cannot change the role or status of your own account, or delete it." },
+            { StaffLastAdmin, "The store must keep at least one active administrator." },
+            { ProductSkuExists, "Another product already uses this SKU." },
 
             { StoreProductNotAvailable, "This product is no longer available." },
             { OrderInvalidPhone, "Enter a valid Egyptian mobile number (01XXXXXXXXX)." },
             { OrderInvalidGovernorate, "Choose a governorate from the list." },
             { TooManyRequests, "Too many requests. Please try again in a few minutes." },
+            { CaptchaFailed, "Please confirm that you are not a robot and try again." },
+            { OrderPhoneLimit, "This phone number has placed too many orders today. Please contact the store." },
+            { AccountLocked, "Too many wrong passwords. The account is locked for 15 minutes." },
+            { RequestOriginRejected, "The request was refused because it did not come from this site." },
+            { RequestTooLarge, "The data sent is larger than allowed." },
 
             { BadRequest_MissingParameter, "A required parameter is missing." },
             { BadRequest_InvalidArgument, "An argument is invalid." },

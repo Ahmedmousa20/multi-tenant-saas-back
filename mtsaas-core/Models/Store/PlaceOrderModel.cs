@@ -37,6 +37,14 @@ namespace Core.Models.Store
 
         [StringLength(1000)]
         public string? Notes { get; set; }
+
+        // Bot trap: a field hidden from people. Only bots fill it in; such an order is refused.
+        [StringLength(200)]
+        public string? Website { get; set; }
+
+        // The answer of the CAPTCHA widget (Cloudflare Turnstile), when "Captcha" is configured
+        [StringLength(2048)]
+        public string? CaptchaToken { get; set; }
     }
 
     // Shown on the confirmation page

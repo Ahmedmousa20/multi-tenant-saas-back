@@ -4,8 +4,13 @@ using Core.Exceptions;
 using Core.Models.Store;
 using Core.Tenancy;
 using Infrastructure.Interfaces.Merchant;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Services.Error;
 using Services.Helper;
+using Services.Modules.Merchant.ActivityLogs;
+using Services.Modules.Merchant.Shipping;
+using Services.Security;
 
 namespace Services.Modules.Store.StoreOrders
 {
@@ -14,15 +19,30 @@ namespace Services.Modules.Store.StoreOrders
         private readonly IOrderRepository _orderRepository;
         private readonly IProductRepository _productRepository;
         private readonly ITenantContext _tenantContext;
+        private readonly IShippingSettingsService _shippingSettings;
+        private readonly IActivityLogService _activityLog;
+        private readonly ICaptchaVerifier _captcha;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<StoreOrderService> _logger;
 
         public StoreOrderService(
             IOrderRepository orderRepository,
             IProductRepository productRepository,
-            ITenantContext tenantContext)
+            ITenantContext tenantContext,
+            IShippingSettingsService shippingSettings,
+            IActivityLogService activityLog,
+            ICaptchaVerifier captcha,
+            IConfiguration configuration,
+            ILogger<StoreOrderService> logger)
         {
+            _captcha = captcha;
+            _configuration = configuration;
+            _logger = logger;
             _orderRepository = orderRepository;
             _productRepository = productRepository;
             _tenantContext = tenantContext;
+            _shippingSettings = shippingSettings;
+            _activityLog = activityLog;
         }
 
         public async Task<OrderConfirmationModel> PlaceOrderAsync(PlaceOrderModel model)
@@ -34,6 +54,16 @@ namespace Services.Modules.Store.StoreOrders
                 if (model == null)
                     throw new BusinessValidationException(ErrorMessages.InvalidInput);
 
+                // The hidden bot-trap field: a person never sees it, so never fills it in.
+                if (!string.IsNullOrWhiteSpace(model.Website))
+                {
+                    _logger.LogWarning("Order refused: bot-trap field filled in (tenant {TenantId})", _tenantContext.TenantId);
+                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
+                }
+
+                if (!await _captcha.VerifyAsync(model.CaptchaToken))
+                    throw new BusinessValidationException(ErrorMessages.CaptchaFailed);
+
                 Normalize(model);
 
                 var products = await _productRepository.GetWithIncludesAndCondition(
@@ -42,6 +72,13 @@ namespace Services.Modules.Store.StoreOrders
 
                 if (product == null)
                     throw new BusinessValidationException(ErrorMessages.StoreProductNotAvailable);
+
+                // A double tap, a refresh or a bot resending the same form: the order already made is answered again.
+                var duplicate = await FindRecentDuplicateAsync(model);
+                if (duplicate != null)
+                    return duplicate;
+
+                await EnsurePhoneLimitAsync(model.Phone);
 
                 // The name and the price are copied to the line: later product edits do not change this order.
                 // The stock is not checked or changed here: it changes when the merchant marks the order as delivered.
@@ -56,6 +93,8 @@ namespace Services.Modules.Store.StoreOrders
                     Status = OrderStatuses.New,
                     StockDeducted = false,
                     TotalAmount = product.Price * model.Quantity,
+                    // What the carrier will charge the store. The customer price does not change.
+                    CarrierShippingCost = await _shippingSettings.GetFeeAsync(model.Governorate),
                     Lines = new List<OrderLine>
                     {
                         new OrderLine
@@ -69,6 +108,7 @@ namespace Services.Modules.Store.StoreOrders
                 };
 
                 await _orderRepository.AddWithOrderNumberAsync(order);
+                await _activityLog.LogStoreOrderAsync(order);
 
                 return new OrderConfirmationModel
                 {
@@ -90,6 +130,57 @@ namespace Services.Modules.Store.StoreOrders
         }
 
         #region Private Helper Methods
+
+        // The same phone ordered the same product and quantity in the last minutes
+        // ("OrderProtection:DuplicateWindowMinutes", 10 by default, 0 = off).
+        private async Task<OrderConfirmationModel?> FindRecentDuplicateAsync(PlaceOrderModel model)
+        {
+            var windowMinutes = _configuration.GetValue<int?>("OrderProtection:DuplicateWindowMinutes") ?? 10;
+            if (windowMinutes <= 0)
+                return null;
+
+            var since = DateTime.UtcNow.AddMinutes(-windowMinutes);
+            var phone = model.Phone;
+            var productId = model.ProductId;
+            var quantity = model.Quantity;
+
+            var orders = await _orderRepository.GetWithIncludesAndCondition(
+                o => o.Phone == phone && o.CreatedAt >= since && o.Lines.Any(l => l.ProductId == productId && l.Quantity == quantity),
+                o => o.Lines);
+            var order = orders.OrderByDescending(o => o.CreatedAt).FirstOrDefault();
+            if (order == null)
+                return null;
+
+            _logger.LogInformation("Duplicate order answered with order {OrderNumber} (tenant {TenantId})", order.OrderNumber, _tenantContext.TenantId);
+
+            var line = order.Lines.First(l => l.ProductId == productId);
+            return new OrderConfirmationModel
+            {
+                OrderNumber = order.OrderNumber,
+                ProductName = line.ProductName,
+                Quantity = line.Quantity,
+                UnitPrice = line.UnitPrice,
+                TotalAmount = order.TotalAmount
+            };
+        }
+
+        // At most N orders per phone number and store in 24 hours
+        // ("OrderProtection:MaxOrdersPerPhonePerDay", 5 by default, 0 = off).
+        private async Task EnsurePhoneLimitAsync(string phone)
+        {
+            var maxPerDay = _configuration.GetValue<int?>("OrderProtection:MaxOrdersPerPhonePerDay") ?? 5;
+            if (maxPerDay <= 0)
+                return;
+
+            var since = DateTime.UtcNow.AddHours(-24);
+            var count = await _orderRepository.CountAsync(o => o.Phone == phone && o.CreatedAt >= since);
+
+            if (count >= maxPerDay)
+            {
+                _logger.LogWarning("Order refused: {Count} orders from one phone in 24h (tenant {TenantId})", count, _tenantContext.TenantId);
+                throw new TooManyRequestsException(ErrorMessages.OrderPhoneLimit);
+            }
+        }
 
         private static void Normalize(PlaceOrderModel model)
         {

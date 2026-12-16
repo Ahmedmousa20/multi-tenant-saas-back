@@ -1,9 +1,11 @@
+using Core.Constants;
 using Core.Models.Auth;
 using Core.Models.Auth.Login;
 using Core.SharedModels.Response;
 using Services.Authentication.Auth;
 using Services.Error;
 using Services.JwtSetting;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace WebApi.Controllers.Authentication
 {
@@ -22,6 +24,7 @@ namespace WebApi.Controllers.Authentication
 
         [HttpPost("login")]
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimitPolicies.Login)]
         public async Task<IActionResult> LoginAsync([FromBody] LoginModel model)
         {
             var result = await _authService.LoginAsync(model);
@@ -56,6 +59,7 @@ namespace WebApi.Controllers.Authentication
         // The logged-in user (merchant or platform owner) changes the user name, the password, or both.
         [HttpPost("change-credentials")]
         [Authorize]
+        [EnableRateLimiting(RateLimitPolicies.Login)]
         public async Task<IActionResult> ChangeCredentialsAsync([FromBody] ChangeCredentialsModel model)
         {
             var result = await _authService.ChangeCredentialsAsync(model);

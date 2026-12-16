@@ -5,5 +5,8 @@ namespace Core.Constants
     {
         // The public "place order" end point
         public const string PublicOrders = "public-orders";
+
+        // Login and change of password (per client address)
+        public const string Login = "login";
     }
 }
