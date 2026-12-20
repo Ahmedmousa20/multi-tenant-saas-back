@@ -397,6 +397,10 @@ namespace Services.Modules.Merchant.Products
 
             if (mustBeActive && !category.IsActive)
                 throw new BusinessValidationException(ErrorMessages.ProductCategoryInactive);
+
+            // A category with sub categories holds no products: they go to one of its sub categories
+            if (await _categoryRepository.AnyAsync(c => c.ParentId == categoryId))
+                throw new BusinessValidationException(ErrorMessages.ProductCategoryHasSubcategories);
         }
 
         // A new image must be a file uploaded by this tenant, and one file belongs to one product only.

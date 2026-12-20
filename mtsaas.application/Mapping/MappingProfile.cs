@@ -24,8 +24,18 @@ namespace Services.Mapping
             #endregion
 
             #region Merchant
-            CreateMap<CategoryModel, Category>().IgnoreBaseFields();
-            CreateMap<Category, CategoryModel>();
+            CreateMap<CategoryModel, Category>().IgnoreBaseFields()
+                .ForMember(destination => destination.ParentId, options => options.Ignore())
+                .ForMember(destination => destination.Parent, options => options.Ignore())
+                .ForMember(destination => destination.Children, options => options.Ignore());
+            CreateMap<Category, CategoryModel>()
+                .ForMember(destination => destination.ParentName, options => options.MapFrom(source => source.Parent != null ? source.Parent.Name : null))
+                .ForMember(destination => destination.SubCategoriesCount, options => options.MapFrom(source => source.Children.Count))
+                .ForMember(destination => destination.SubCategories, options => options.MapFrom(source => source.Children.OrderBy(c => c.Name)));
+            // The third level is filled by CategoryService.GetByIdAsync; elsewhere it stays null ("not loaded")
+            CreateMap<Category, SubCategoryModel>()
+                .ForMember(destination => destination.ProductsCount, options => options.Ignore())
+                .ForMember(destination => destination.SubCategories, options => options.Ignore());
             CreateMap<Category, BaseLookupModel>();
 
             // The images and the category are not written from the model: ProductService handles the images,

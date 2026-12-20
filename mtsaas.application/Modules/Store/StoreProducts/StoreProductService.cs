@@ -57,7 +57,9 @@ namespace Services.Modules.Store.StoreProducts
                     throw new BusinessValidationException(ErrorMessages.InvalidId);
 
                 var products = await _repository.GetWithIncludesAndCondition(
-                    p => p.Id == id && p.IsActive && p.Category!.IsActive,
+                    p => p.Id == id && p.IsActive && p.Category!.IsActive
+                        && (p.Category.ParentId == null || (p.Category.Parent!.IsActive
+                            && (p.Category.Parent.ParentId == null || p.Category.Parent.Parent!.IsActive))),
                     p => p.Category!,
                     p => p.Images,
                     p => p.PriceTiers,
@@ -80,15 +82,32 @@ namespace Services.Modules.Store.StoreProducts
             }
         }
 
-        public async Task<IEnumerable<BaseLookupModel>> GetCategoriesAsync()
+        // Active categories of every level (up to three); a category under an inactive one is hidden too
+        public async Task<IEnumerable<StoreCategoryModel>> GetCategoriesAsync()
         {
             try
             {
                 StoreAccess.EnsureOpen(_tenantContext);
 
-                var categories = await _categoryRepository.FindByCondition(c => c.IsActive);
+                var categories = (await _categoryRepository.FindByCondition(c => c.IsActive)).ToList();
+                var byId = categories.ToDictionary(c => c.Id);
 
-                return _mapper.Map<IEnumerable<BaseLookupModel>>(categories.OrderBy(c => c.Name));
+                // Visible when every category above it is active too
+                bool Visible(Core.Entities.Merchant.Category category)
+                {
+                    for (var parentId = category.ParentId; parentId != null; parentId = byId[parentId.Value].ParentId)
+                    {
+                        if (!byId.ContainsKey(parentId.Value))
+                            return false;
+                    }
+                    return true;
+                }
+
+                return categories
+                    .Where(Visible)
+                    .OrderBy(c => c.Name)
+                    .Select(c => new StoreCategoryModel { Id = c.Id, Name = c.Name, ParentId = c.ParentId })
+                    .ToList();
             }
             catch (CustomException)
             {
@@ -108,11 +127,25 @@ namespace Services.Modules.Store.StoreProducts
         }
 
         // Whatever the client sends, only active products in active categories are listed.
+        // A main category lists its own products and those of its sub categories.
         protected override Expression<Func<Product, bool>>? BuildFilter(StoreProductFilterParams model)
         {
-            Expression<Func<Product, bool>> visibleFilter = p => p.IsActive && p.Category!.IsActive;
+            Expression<Func<Product, bool>> visibleFilter = p => p.IsActive && p.Category!.IsActive
+                && (p.Category.ParentId == null || (p.Category.Parent!.IsActive
+                    && (p.Category.Parent.ParentId == null || p.Category.Parent.Parent!.IsActive)));
 
-            var filter = base.BuildFilter(model);
+            var categoryId = model?.CategoryId;
+            if (model != null)
+                model.CategoryId = null;
+
+            var filter = base.BuildFilter(model!);
+            if (categoryId is int id)
+            {
+                // A category shows its own products and those of every category under it (up to two levels down)
+                Expression<Func<Product, bool>> categoryFilter = p => p.CategoryId == id || p.Category!.ParentId == id
+                    || (p.Category.Parent != null && p.Category.Parent.ParentId == id);
+                visibleFilter = visibleFilter.AndAlso(categoryFilter);
+            }
 
             return filter == null ? visibleFilter : filter.AndAlso(visibleFilter);
         }

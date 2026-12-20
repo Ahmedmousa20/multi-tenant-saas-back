@@ -49,6 +49,7 @@ public class ApplicationDBContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderLine> OrderLines { get; set; }
     public DbSet<ShippingSettings> ShippingSettings { get; set; }
+    public DbSet<StoreSettings> StoreSettings { get; set; }
     public DbSet<ShippingGovernorateFee> ShippingGovernorateFees { get; set; }
     public DbSet<ShippingScheduleEntry> ShippingScheduleEntries { get; set; }
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -72,6 +73,7 @@ public class ApplicationDBContext : IdentityDbContext<ApplicationUser, Applicati
         builder.ApplyConfiguration<ShippingGovernorateFee>(new ShippingConfiguration());
         builder.ApplyConfiguration<ShippingScheduleEntry>(new ShippingConfiguration());
         builder.ApplyConfiguration(new ActivityLogConfiguration());
+        builder.Entity<StoreSettings>().HasIndex(s => s.TenantId).IsUnique();
         builder.ApplyConfiguration<ProductPriceTier>(new ProductPricingConfiguration());
         builder.ApplyConfiguration<ProductDailyExpense>(new ProductPricingConfiguration());
         builder.Entity<OrderNumberCounter>().HasOne<Tenant>().WithOne()

@@ -23,6 +23,7 @@ using Services.Modules.Merchant.Categories;
 using Services.Modules.Merchant.ActivityLogs;
 using Services.Modules.Merchant.Orders;
 using Services.Modules.Merchant.Shipping;
+using Services.Modules.Merchant.StoreSettings;
 using Services.Modules.Merchant.Staff;
 using Services.Modules.Merchant.Products;
 using Services.Modules.Store.StoreOrders;
@@ -90,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IActivityLogService, ActivityLogService>();
         services.AddScoped<IShippingSettingsService, ShippingSettingsService>();
+        services.AddScoped<IStoreSettingsService, StoreSettingsService>();
         services.AddScoped<IStaffService, StaffService>();
         #endregion
 

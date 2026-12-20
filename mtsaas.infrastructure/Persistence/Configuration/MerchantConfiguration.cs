@@ -11,6 +11,11 @@ namespace Infrastructure.Persistence.Configuration
         public void Configure(EntityTypeBuilder<Category> builder)
         {
             builder.HasIndex(c => c.TenantId);
+            // A main category cannot be removed while it has sub categories
+            builder.HasOne(c => c.Parent)
+                .WithMany(c => c.Children)
+                .HasForeignKey(c => c.ParentId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 

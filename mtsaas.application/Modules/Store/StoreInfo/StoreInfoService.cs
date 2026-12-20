@@ -2,6 +2,7 @@ using Core.Exceptions;
 using Core.Models.Store;
 using Core.Tenancy;
 using Services.Error;
+using Services.Modules.Merchant.StoreSettings;
 using Services.Security;
 
 namespace Services.Modules.Store.StoreInfo
@@ -10,14 +11,16 @@ namespace Services.Modules.Store.StoreInfo
     {
         private readonly ITenantContext _tenantContext;
         private readonly ICaptchaVerifier _captcha;
+        private readonly IStoreSettingsService _storeSettings;
 
-        public StoreInfoService(ITenantContext tenantContext, ICaptchaVerifier captcha)
+        public StoreInfoService(ITenantContext tenantContext, ICaptchaVerifier captcha, IStoreSettingsService storeSettings)
         {
             _tenantContext = tenantContext;
             _captcha = captcha;
+            _storeSettings = storeSettings;
         }
 
-        public StoreInfoModel GetStoreInfo()
+        public async Task<StoreInfoModel> GetStoreInfoAsync()
         {
             switch (_tenantContext.HostType)
             {
@@ -30,7 +33,8 @@ namespace Services.Modules.Store.StoreInfo
                         HostType = "tenant",
                         BrandName = _tenantContext.BrandName,
                         IsActive = _tenantContext.IsTenantActive,
-                        CaptchaSiteKey = _captcha.SiteKey
+                        CaptchaSiteKey = _captcha.SiteKey,
+                        HeroImageUrl = await _storeSettings.GetHeroImageUrlAsync()
                     };
 
                 default:

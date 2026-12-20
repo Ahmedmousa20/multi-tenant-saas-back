@@ -4,6 +4,6 @@ namespace Services.Modules.Store.StoreInfo
 {
     public interface IStoreInfoService
     {
-        StoreInfoModel GetStoreInfo();
+        Task<StoreInfoModel> GetStoreInfoAsync();
     }
 }

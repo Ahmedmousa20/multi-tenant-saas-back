@@ -10,5 +10,8 @@ namespace Core.Models.Store
 
         // Public key of the order form CAPTCHA (Cloudflare Turnstile). null = no CAPTCHA.
         public string? CaptchaSiteKey { get; set; }
+
+        // The merchant's cover image for the home page; null = the default cover
+        public string? HeroImageUrl { get; set; }
     }
 }

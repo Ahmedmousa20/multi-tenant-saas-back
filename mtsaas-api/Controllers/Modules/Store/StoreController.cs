@@ -18,9 +18,9 @@ namespace WebApi.Controllers.Modules.Store
         }
 
         [HttpGet]
-        public IActionResult Get()
+        public async Task<IActionResult> Get()
         {
-            var result = _storeInfoService.GetStoreInfo();
+            var result = await _storeInfoService.GetStoreInfoAsync();
             var apiResponse = ApiResponse<StoreInfoModel>.Success(result);
             return Ok(apiResponse);
         }

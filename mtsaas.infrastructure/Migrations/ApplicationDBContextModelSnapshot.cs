@@ -140,6 +140,10 @@ namespace Infrastructure.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("parent_id");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -161,6 +165,9 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_categories");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_categories_parent_id");
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_categories_tenant_id");
@@ -1012,6 +1019,58 @@ namespace Infrastructure.Migrations
                     b.ToTable("shipping_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Core.Entities.Merchant.StoreSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("HeroImageFileName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("hero_image_file_name");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_settings");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_store_settings_tenant_id");
+
+                    b.ToTable("store_settings", (string)null);
+                });
+
             modelBuilder.Entity("Core.Entities.Platform.Tenant", b =>
                 {
                     b.Property<int>("Id")
@@ -1413,12 +1472,20 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Core.Entities.Merchant.Category", b =>
                 {
+                    b.HasOne("Core.Entities.Merchant.Category", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_categories_categories_parent_id");
+
                     b.HasOne("Core.Entities.Platform.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_categories_tenants_tenant_id");
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("Core.Entities.Merchant.Order", b =>
@@ -1619,6 +1686,16 @@ namespace Infrastructure.Migrations
                         .HasConstraintName("fk_shipping_settings_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("Core.Entities.Merchant.StoreSettings", b =>
+                {
+                    b.HasOne("Core.Entities.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_settings_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Core.Models.Auth.ApplicationUser", b =>
                 {
                     b.HasOne("Core.Entities.Platform.Tenant", "Tenant")
@@ -1685,6 +1762,11 @@ namespace Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("Core.Entities.Merchant.Category", b =>
+                {
+                    b.Navigation("Children");
                 });
 
             modelBuilder.Entity("Core.Entities.Merchant.Order", b =>
