@@ -78,7 +78,7 @@ namespace Services.Modules.Merchant.Products
 
             foreach (var fileName in _removedImageFiles)
             {
-                _fileUploadService.Remove(fileName);
+                await _fileUploadService.Remove(fileName);
             }
 
             await _activityLog.LogAsync(ActivityActions.ProductEdited, subject: result.Name);
@@ -257,7 +257,7 @@ namespace Services.Modules.Merchant.Products
         {
             foreach (var fileName in fileNames)
             {
-                if (!_fileUploadService.Exists(fileName))
+                if (!await _fileUploadService.ImageExists(fileName))
                     throw new BusinessValidationException(ErrorMessages.ProductImageNotFound);
 
                 if (await _repository.AnyAsync(p => p.Images.Any(image => image.FileName == fileName)))

@@ -178,6 +178,8 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 // Uploaded product images: /uploads/{tenant_id}/{file_name}
+// With Storage:Provider = R2 the browser loads them from R2 (Storage:PublicBaseUrl) instead.
+// Every image address then points to R2, so files uploaded before the move must be copied into the bucket (same {tenant_id}/{file_name} keys).
 var uploadsRootPath = UploadPaths.GetRootPath(app.Configuration, app.Environment.ContentRootPath);
 Directory.CreateDirectory(uploadsRootPath);
 app.UseStaticFiles(new StaticFileOptions

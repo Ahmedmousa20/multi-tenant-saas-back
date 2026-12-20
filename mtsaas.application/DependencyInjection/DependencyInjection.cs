@@ -6,6 +6,8 @@ using Infrastructure.Persistence.Data;
 using Infrastructure.Repository;
 using Infrastructure.Repository.Merchant;
 using Infrastructure.Repository.Platform;
+using Infrastructure.Storage;
+using Core.Storage;
 using Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -74,6 +76,7 @@ public static class DependencyInjection
 
         #region Shared
         services.AddSingleton<IAppClock, AppClock>();
+        AddFileStorage(services, configuration);
         services.AddScoped<IFileUploadService, FileUploadService>();
         #endregion
 
@@ -98,5 +101,29 @@ public static class DependencyInjection
         #endregion
 
         return services;
+    }
+
+    // Storage:Provider = "R2" keeps uploads in Cloudflare R2, anything else in the local uploads folder.
+    private static void AddFileStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetSection(StorageOptions.SectionName).Get<StorageOptions>() ?? new StorageOptions();
+
+        if (options.UsesR2)
+        {
+            if (string.IsNullOrWhiteSpace(options.PublicBaseUrl))
+                throw new InvalidOperationException("Storage:Provider is R2 but Storage:PublicBaseUrl is empty.");
+
+            UploadPaths.ConfigurePublicBaseUrl(options.PublicBaseUrl);
+            services.AddSingleton<IFileStorage>(_ => new R2FileStorage(options.R2));
+        }
+        else
+        {
+            UploadPaths.ConfigurePublicBaseUrl(null);
+            services.AddSingleton<IFileStorage>(provider =>
+            {
+                var environment = provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>();
+                return new LocalFileStorage(UploadPaths.GetRootPath(configuration, environment.ContentRootPath));
+            });
+        }
     }
 }

@@ -55,6 +55,7 @@ namespace Services.Error
         public const string FileInvalid = "FILE_INVALID";
         public const string FileTypeNotAllowed = "FILE_TYPE_NOT_ALLOWED";
         public const string FileTooLarge = "FILE_TOO_LARGE";
+        public const string VideoTooLong = "VIDEO_TOO_LONG";
         public const string OrderInvalidStatus = "ORDER_INVALID_STATUS";
         public const string OrderDeliveredStatusLocked = "ORDER_DELIVERED_STATUS_LOCKED";
         public const string OrderReportInvalidRange = "ORDER_REPORT_INVALID_RANGE";
@@ -132,6 +133,7 @@ namespace Services.Error
             { FileInvalid, "The file is empty or damaged." },
             { FileTypeNotAllowed, "Only JPG, PNG and WEBP images are allowed." },
             { FileTooLarge, "The file is larger than the allowed size." },
+            { VideoTooLong, "The video is longer than the allowed length." },
             { OrderInvalidStatus, "The order status is invalid." },
             { OrderDeliveredStatusLocked, "A delivered order can only be changed to returned, refused, or cancelled." },
             { OrderReportInvalidRange, "The start date must not be after the end date." },

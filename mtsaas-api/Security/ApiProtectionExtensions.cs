@@ -55,7 +55,7 @@ namespace WebApi.Security
 
         // A small body for every request (JSON forms). The image upload gets its own, bigger limit
         // (see RequestOriginMiddleware.ApplyBodyLimit, which also applies both limits under IIS),
-        // computed from "Uploads:MaxFileSizeMb".
+        // computed from "Uploads:MaxFileSizeMb" and "Uploads:MaxVideoSizeMb".
         private static void AddRequestSizeLimits(IServiceCollection services, IConfiguration configuration)
         {
             var maxBodyBytes = GetMaxBodyBytes(configuration);
@@ -74,8 +74,10 @@ namespace WebApi.Security
 
         public static long GetMaxUploadBodyBytes(IConfiguration configuration)
         {
-            // The image is sent as base64 text in JSON: 4/3 of the file size, plus some room.
-            var maxFileSizeMb = configuration.GetValue<int?>("Uploads:MaxFileSizeMb") ?? 5;
+            // The file (an image or a short video) is sent as base64 text in JSON: 4/3 of the file size, plus some room.
+            var maxFileSizeMb = Math.Max(
+                configuration.GetValue<int?>("Uploads:MaxFileSizeMb") ?? 10,
+                configuration.GetValue<int?>("Uploads:MaxVideoSizeMb") ?? 20);
             return maxFileSizeMb * 1024L * 1024L * 4 / 3 + 64 * 1024;
         }
 
