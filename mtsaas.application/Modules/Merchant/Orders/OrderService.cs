@@ -137,39 +137,6 @@ namespace Services.Modules.Merchant.Orders
             }
         }
 
-        public async Task<OrderReportModel> GetReportAsync(OrderReportFilterModel model)
-        {
-            try
-            {
-                if (model == null)
-                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
-
-                ValidateRange(model.DateFrom, model.DateTo);
-
-                var filter = AddDateRange(null, model.DateFrom, model.DateTo);
-
-                if (model.CategoryId != null)
-                {
-                    var categoryId = model.CategoryId.Value;
-                    Expression<Func<Order, bool>> categoryFilter = o => o.Lines.Any(line => line.Product!.CategoryId == categoryId);
-                    filter = filter == null ? categoryFilter : filter.AndAlso(categoryFilter);
-                }
-
-                return new OrderReportModel
-                {
-                    OrdersCount = await _repository.CountAsync(filter)
-                };
-            }
-            catch (CustomException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw new ExternalServiceException(ErrorMessages.ServiceUnavailable, ex);
-            }
-        }
-
         #region Overrides
 
         protected override Expression<Func<Order, object>>[] GetPagingIncludes()

@@ -58,17 +58,4 @@ namespace Core.Models.Merchant
     {
         public int TodayOrdersCount { get; set; }
     }
-
-    // Days are days of the configured time zone (App:TimeZone). Both ends are included.
-    public class OrderReportFilterModel
-    {
-        public DateOnly? DateFrom { get; set; }
-        public DateOnly? DateTo { get; set; }
-        public int? CategoryId { get; set; }
-    }
-
-    public class OrderReportModel
-    {
-        public int OrdersCount { get; set; }
-    }
 }

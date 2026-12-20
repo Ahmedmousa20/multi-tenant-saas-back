@@ -28,7 +28,7 @@ namespace Services.Modules.Merchant.Orders
         // Overview: orders per status in a date range and orders per day for the chart.
         Task<OrderOverviewModel> GetOverviewAsync(OrderOverviewFilterModel model);
 
-        // Report: number of orders in a date range, optionally for one category.
-        Task<OrderReportModel> GetReportAsync(OrderReportFilterModel model);
+        // The orders page's Excel file: the orders that match the filter, newest first.
+        Task<byte[]> ExportAsync(OrderFilterParams model, string? language);
     }
 }
