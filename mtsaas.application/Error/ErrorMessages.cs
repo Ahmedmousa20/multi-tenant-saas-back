@@ -121,9 +121,9 @@ namespace Services.Error
             { SubscriptionSuspended, "Subscription suspended. Please contact the service provider." },
             { TenantRequired, "This action is only available inside a store." },
             { TenantMismatch, "This record belongs to another store." },
-            { TenantInvalidSubdomain, "Subdomain may contain lowercase English letters, digits and hyphens only." },
-            { TenantSubdomainReserved, "This subdomain is reserved." },
-            { TenantSubdomainExists, "This subdomain is already used by another store." },
+            { TenantInvalidSubdomain, "The store link may contain lowercase English letters, digits and hyphens only." },
+            { TenantSubdomainReserved, "This store link is reserved." },
+            { TenantSubdomainExists, "This store link is already used by another store." },
             { TenantMerchantCredentialsRequired, "The merchant user name and password are required." },
 
             { ProductCategoryNotFound, "The selected category does not exist." },

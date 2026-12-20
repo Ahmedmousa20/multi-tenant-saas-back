@@ -1,8 +1,10 @@
+using Core.Tenancy;
 using Services.Modules.Store.StorePages;
 
 namespace WebApi.Controllers.Modules.Store
 {
-    // Not an API end point: the HTML page of a product, the address customers share (https://<store>/p/{id}).
+    // Not an API end point: the HTML page of a product, the address customers share (https://<domain>/store/{store}/p/{id}).
+    // The store is resolved from the same address by TenantResolutionMiddleware.
     [AllowAnonymous]
     [ApiExplorerSettings(IgnoreApi = true)]
     public class StorePagesController : ControllerBase
@@ -14,11 +16,11 @@ namespace WebApi.Controllers.Modules.Store
             _storePageService = storePageService;
         }
 
-        [HttpGet("/p/{id:int}")]
-        public async Task<IActionResult> ProductPage(int id)
+        [HttpGet("/" + StoreAddress.PathPrefix + "/{store}/p/{id:int}")]
+        public async Task<IActionResult> ProductPage(string store, int id)
         {
-            var baseUrl = $"{Request.Scheme}://{Request.Host}";
-            var html = await _storePageService.GetProductPageAsync(id, baseUrl);
+            var origin = $"{Request.Scheme}://{Request.Host}";
+            var html = await _storePageService.GetProductPageAsync(id, origin);
 
             // The page changes with the product (name, price, image): it must not be cached like a static file.
             Response.Headers.CacheControl = "no-cache";

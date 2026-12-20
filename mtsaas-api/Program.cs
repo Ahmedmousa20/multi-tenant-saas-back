@@ -199,7 +199,7 @@ app.MapGet("/healthcheck", () => true);
 app.MapControllers();
 
 // The Angular build is served from wwwroot (same origin as the API). Every address that is not a file,
-// an API call or the product page (/p/{id}, StorePagesController) opens index.html and Angular routes it.
+// an API call or the product page (/store/{store}/p/{id}, StorePagesController) opens index.html and Angular routes it.
 app.MapFallback(async context =>
 {
     var indexFile = app.Environment.WebRootFileProvider.GetFileInfo("index.html");

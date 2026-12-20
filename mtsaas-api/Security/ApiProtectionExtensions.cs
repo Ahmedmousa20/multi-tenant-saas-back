@@ -1,5 +1,6 @@
 using Core.Constants;
 using Core.SharedModels.Response;
+using Core.Tenancy;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Services.Error;
@@ -111,10 +112,11 @@ namespace WebApi.Security
                     RateLimitPartition.GetFixedWindowLimiter("login|" + ClientAddress(httpContext), _ => login));
 
                 // The public "place order" end point: per client address and store.
+                // All storefronts share one host (/store/{slug}), so the store is the resolved tenant, not the host.
                 // Orders per phone number and duplicates are checked in StoreOrderService.
                 options.AddPolicy(RateLimitPolicies.PublicOrders, httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        $"orders|{httpContext.Request.Host.Host}|{ClientAddress(httpContext)}", _ => publicOrders));
+                        $"orders|{httpContext.RequestServices.GetService<ITenantContext>()?.TenantId}|{ClientAddress(httpContext)}", _ => publicOrders));
             });
         }
 

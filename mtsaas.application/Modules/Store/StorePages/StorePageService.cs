@@ -35,7 +35,7 @@ namespace Services.Modules.Store.StorePages
             _environment = environment;
         }
 
-        public async Task<string> GetProductPageAsync(int id, string baseUrl)
+        public async Task<string> GetProductPageAsync(int id, string origin)
         {
             var indexHtml = await ReadIndexHtml();
 
@@ -50,7 +50,7 @@ namespace Services.Modules.Store.StorePages
                 // and the Angular application shows the right message.
             }
 
-            var tags = product == null ? string.Empty : BuildTags(product, baseUrl.TrimEnd('/'));
+            var tags = product == null ? string.Empty : BuildTags(product, origin.TrimEnd('/'));
 
             // The Angular build is not in wwwroot (development with "ng serve"): a small page with the same
             // tags, so the result can still be checked with curl or the Facebook sharing debugger.
@@ -79,8 +79,10 @@ namespace Services.Modules.Store.StorePages
         }
 
         // Every value is HTML-encoded: product names and descriptions are free text typed by the merchant.
-        private string BuildTags(StoreProductModel product, string baseUrl)
+        private string BuildTags(StoreProductModel product, string origin)
         {
+            // The store lives under /{StoreAddress.PathPrefix}/{slug} of the site; images come from R2 (full address) or from the site root (/uploads/...)
+            var storeUrl = $"{origin}/{StoreAddress.PathPrefix}/{Uri.EscapeDataString(_tenantContext.Subdomain ?? string.Empty)}";
             var brandName = _tenantContext.BrandName ?? string.Empty;
             var price = product.Price.ToString("0.00", CultureInfo.InvariantCulture);
             var description = BuildDescription(product, price);
@@ -93,12 +95,14 @@ namespace Services.Modules.Store.StorePages
             AppendMeta(builder, "property", "og:site_name", brandName);
             AppendMeta(builder, "property", "og:title", product.Name);
             AppendMeta(builder, "property", "og:description", description);
-            AppendMeta(builder, "property", "og:url", $"{baseUrl}/p/{product.Id}");
+            AppendMeta(builder, "property", "og:url", $"{storeUrl}/p/{product.Id}");
             AppendMeta(builder, "property", "og:locale", "ar_AR");
             if (!string.IsNullOrEmpty(product.ImageUrl))
             {
                 // Link previews need the full address of the image
-                AppendMeta(builder, "property", "og:image", baseUrl + product.ImageUrl);
+                // (R2 images already have one; local images are under /uploads of this site)
+                var imageUrl = Uri.IsWellFormedUriString(product.ImageUrl, UriKind.Absolute) ? product.ImageUrl : origin + product.ImageUrl;
+                AppendMeta(builder, "property", "og:image", imageUrl);
                 AppendMeta(builder, "name", "twitter:card", "summary_large_image");
             }
             AppendMeta(builder, "property", "product:price:amount", price);
