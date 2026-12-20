@@ -93,7 +93,9 @@ namespace Infrastructure.Repository.Merchant
                 Quantity = line.Quantity,
                 DeliveredQuantity = line.DeliveredQuantity,
                 UnitPrice = line.UnitPrice,
+                UnitCost = line.UnitCost,
                 CarrierShippingCost = line.Order.CarrierShippingCost,
+                CustomerShippingFee = line.Order.ShippingFee,
                 OrderProductsTotal = line.Order.Lines.Sum(other => other.UnitPrice * (other.DeliveredQuantity ?? other.Quantity)),
             }).ToListAsync();
         }

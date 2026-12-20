@@ -198,6 +198,8 @@ public partial class OrderService
             if (productChanged)
             {
                 line.ProductName = product.Name;
+                // A new line (or one moved to another product) takes the product's cost now; an old line keeps its own.
+                line.UnitCost = product.UnitCost;
             }
 
             // The variant: one of this product's. A new line (or a line moved to another product) of a product

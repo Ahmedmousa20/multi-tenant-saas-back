@@ -28,6 +28,11 @@ namespace Core.Entities.Merchant
         [Column(TypeName = "numeric(10,2)")]
         public decimal UnitPrice { get; set; }
 
+        // What one piece cost the store when the line was added (the product's unit cost then), so a later change
+        // of the product's cost does not change the profitability of old orders.
+        [Column(TypeName = "numeric(10,2)")]
+        public decimal UnitCost { get; set; }
+
         public int Quantity { get; set; }
 
         public int? DeliveredQuantity { get; set; }

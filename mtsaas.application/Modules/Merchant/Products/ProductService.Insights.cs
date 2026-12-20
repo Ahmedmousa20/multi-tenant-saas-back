@@ -134,7 +134,7 @@ public partial class ProductService
             if (dayFacts.Count == 0 && expense is null)
                 continue;
 
-            days.Add(BuildDay(day, dayFacts, expense, product.UnitCost));
+            days.Add(BuildDay(day, dayFacts, expense));
         }
 
         // Net sales need no expenses: all days. Expenses, profit and margin come from the days whose expenses
@@ -191,7 +191,7 @@ public partial class ProductService
 
     #region Private Helper Methods
 
-    private ProductProfitabilityDayModel BuildDay(DateOnly day, List<ProductOrderFact> facts, ProductDailyExpense? expense, decimal unitCost)
+    private ProductProfitabilityDayModel BuildDay(DateOnly day, List<ProductOrderFact> facts, ProductDailyExpense? expense)
     {
         var orders = facts.GroupBy(fact => fact.OrderId).Select(group => group.ToList()).ToList();
         var delivered = orders.Where(lines => lines[0].Status == OrderStatuses.Delivered).ToList();
@@ -199,14 +199,18 @@ public partial class ProductService
         // Net sales: what this product brought in the delivered orders.
         var netSales = delivered.SelectMany(lines => lines).Sum(LineAmount);
 
-        // The carrier cost of an order is shared between its products by amount.
-        var carrierCost = delivered.Sum(lines =>
-        {
-            var share = lines.Sum(LineAmount);
-            var orderTotal = lines[0].OrderProductsTotal;
-            return orderTotal == 0 ? lines[0].CarrierShippingCost : lines[0].CarrierShippingCost * share / orderTotal;
-        });
-        var productCost = unitCost * delivered.SelectMany(lines => lines).Sum(line => line.DeliveredQuantity ?? line.Quantity);
+        // Shipping the store pays: the carrier cost of every order that reached the shipping company (shipped,
+        // delivered, returned or refused), minus the shipping fee the customer paid on the delivered ones (a returned
+        // or refused customer paid nothing; free shipping means a fee of 0). Both are shared between the order's
+        // products by amount. Can be negative when the customer paid more than the carrier cost.
+        var shipped = orders.Where(lines => ShippedStatuses.Contains(lines[0].Status)).ToList();
+        var carrierCost = shipped.Sum(lines => ProductShare(lines, lines[0].CarrierShippingCost))
+            - delivered.Sum(lines => ProductShare(lines, lines[0].CustomerShippingFee));
+        // Each line's piece cost is the one saved when the order was made, so changing the product's cost later
+        // does not change old days.
+        var deliveredLines = delivered.SelectMany(lines => lines).ToList();
+        var deliveredPieces = deliveredLines.Sum(line => line.DeliveredQuantity ?? line.Quantity);
+        var productCost = deliveredLines.Sum(line => line.UnitCost * (line.DeliveredQuantity ?? line.Quantity));
 
         var isComplete = expense is not null || orders.Count == 0;
         decimal? expenses = isComplete ? decimal.Round((expense?.AdSpend ?? 0) + (expense?.OtherExpenses ?? 0) + carrierCost + productCost, 2) : null;
@@ -224,11 +228,22 @@ public partial class ProductService
             CostPerResult = expense is null || orders.Count == 0 ? null : decimal.Round(expense.AdSpend / orders.Count, 2),
             CostPerDeliveredOrder = expense is null || delivered.Count == 0 ? null : decimal.Round(expense.AdSpend / delivered.Count, 2),
             NetSales = netSales,
+            DeliveredPieces = deliveredPieces,
+            UnitCost = deliveredPieces == 0 ? null : decimal.Round(productCost / deliveredPieces, 2),
+            ProductCost = decimal.Round(productCost, 2),
+            ShippingCost = decimal.Round(carrierCost, 2),
             Expenses = expenses,
             Profit = profit,
             Margin = profit is null || netSales == 0 ? null : Rate(profit.Value, netSales),
             IsComplete = isComplete,
         };
+    }
+
+    // This product's part of an order-level amount, by the value of its lines in the order.
+    private static decimal ProductShare(List<ProductOrderFact> lines, decimal orderAmount)
+    {
+        var orderTotal = lines[0].OrderProductsTotal;
+        return orderTotal == 0 ? orderAmount : orderAmount * lines.Sum(LineAmount) / orderTotal;
     }
 
     private static decimal LineAmount(ProductOrderFact fact) => fact.UnitPrice * (fact.DeliveredQuantity ?? fact.Quantity);

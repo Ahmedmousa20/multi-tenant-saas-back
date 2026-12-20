@@ -422,6 +422,10 @@ namespace Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("tenant_id");
 
+                    b.Property<decimal>("UnitCost")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("unit_cost");
+
                     b.Property<decimal>("UnitPrice")
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("unit_price");

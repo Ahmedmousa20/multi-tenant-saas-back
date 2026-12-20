@@ -126,6 +126,7 @@ namespace Services.Modules.Store.StoreOrders
                             VariantId = variant?.Id,
                             VariantName = variant?.DisplayName,
                             UnitPrice = unitPrice,
+                            UnitCost = product.UnitCost,
                             Quantity = input.Quantity
                         });
                     }
