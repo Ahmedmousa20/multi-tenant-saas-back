@@ -128,6 +128,11 @@ namespace Services.Modules.Store.StoreOrders
                     totalAmount += tier?.Price ?? productTotal;
                 }
 
+                // The customer pays the store's carrier fee for the governorate (shown on the order form),
+                // unless the store offers free shipping. The merchant can change it on the order.
+                var carrierFee = await _shippingSettings.GetFeeAsync(model.Governorate);
+                var shippingFee = (await _shippingSettings.GetAsync()).FreeShippingForCustomers ? 0 : carrierFee;
+
                 // The stock is not checked or changed here: it changes when the merchant marks the order as delivered.
                 var order = new Order
                 {
@@ -139,9 +144,10 @@ namespace Services.Modules.Store.StoreOrders
                     Notes = model.Notes,
                     Status = OrderStatuses.New,
                     StockDeducted = false,
-                    TotalAmount = totalAmount,
-                    // What the carrier will charge the store. The customer price does not change.
-                    CarrierShippingCost = await _shippingSettings.GetFeeAsync(model.Governorate),
+                    TotalAmount = totalAmount + shippingFee,
+                    ShippingFee = shippingFee,
+                    // What the carrier will charge the store.
+                    CarrierShippingCost = carrierFee,
                     Lines = lines
                 };
 
@@ -158,6 +164,15 @@ namespace Services.Modules.Store.StoreOrders
             {
                 throw new ExternalServiceException(ErrorMessages.ServiceUnavailable, ex);
             }
+        }
+
+        public async Task<StoreShippingFeesModel> GetShippingFeesAsync()
+        {
+            StoreAccess.EnsureOpen(_tenantContext);
+            var settings = await _shippingSettings.GetAsync();
+            return settings.FreeShippingForCustomers
+                ? new StoreShippingFeesModel { FreeShipping = true }
+                : new StoreShippingFeesModel { DefaultFee = settings.DefaultFee, Fees = settings.Fees };
         }
 
         #region Private Helper Methods
@@ -195,6 +210,7 @@ namespace Services.Modules.Store.StoreOrders
                 Quantity = first.Quantity,
                 UnitPrice = first.UnitPrice,
                 TotalAmount = order.TotalAmount,
+                ShippingFee = order.ShippingFee,
                 Lines = lines.Select(line => new OrderConfirmationLineModel
                 {
                     ProductName = line.ProductName,

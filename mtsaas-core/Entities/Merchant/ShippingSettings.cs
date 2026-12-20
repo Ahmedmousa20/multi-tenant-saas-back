@@ -9,6 +9,10 @@ public class ShippingSettings : TenantEntityBase
 {
     [Column(TypeName = "numeric(10,2)")]
     public decimal DefaultFee { get; set; }
+
+    // true: storefront customers pay no shipping (the store pays the carrier).
+    // false: they pay the carrier fee of their governorate, shown on the order form.
+    public bool FreeShippingForCustomers { get; set; }
 }
 
 // What the shipping company charges the store for one order to this governorate.

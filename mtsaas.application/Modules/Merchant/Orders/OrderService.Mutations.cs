@@ -28,7 +28,12 @@ public partial class OrderService
     {
         var order = await LoadOrderAsync(id, model.RowVersion);
         var previousStock = GetDeductedStock(order);
+        var previousTotal = order.TotalAmount;
         await ApplyEditAsync(order, model);
+        // A delivered order whose collected amount was still the order total follows the new total;
+        // an amount the merchant set to something else stays as it is.
+        if (order.Status == OrderStatuses.Delivered && order.CollectedAmount == previousTotal)
+            order.CollectedAmount = order.TotalAmount;
         await SaveOrderAsync(order, previousStock);
         await _activityLog.LogAsync(ActivityActions.OrderEdited, order);
         return ConvertToDto(order);
@@ -58,6 +63,8 @@ public partial class OrderService
             foreach (var line in order.Lines)
                 line.DeliveredQuantity = line.Quantity;
             UpdateTotal(order);
+            // Not set by the merchant yet: the customer paid the order total.
+            order.CollectedAmount ??= order.TotalAmount;
         }
         if (status == OrderStatuses.Shipped && order.ShippedAt is null)
         {

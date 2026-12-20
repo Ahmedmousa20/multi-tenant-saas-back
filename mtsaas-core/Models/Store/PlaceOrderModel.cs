@@ -75,7 +75,18 @@ namespace Core.Models.Store
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
         public decimal TotalAmount { get; set; }
+        // Part of TotalAmount: the shipping the customer pays
+        public decimal ShippingFee { get; set; }
         public List<OrderConfirmationLineModel> Lines { get; set; } = new List<OrderConfirmationLineModel>();
+    }
+
+    // The shipping fee of each governorate that has its own, and the fee of all the others
+    public class StoreShippingFeesModel
+    {
+        public decimal DefaultFee { get; set; }
+        // The store offers free shipping: the customer pays no shipping (the fees are then empty)
+        public bool FreeShipping { get; set; }
+        public List<Core.Models.Merchant.ShippingGovernorateFeeModel> Fees { get; set; } = new List<Core.Models.Merchant.ShippingGovernorateFeeModel>();
     }
 
     public class OrderConfirmationLineModel

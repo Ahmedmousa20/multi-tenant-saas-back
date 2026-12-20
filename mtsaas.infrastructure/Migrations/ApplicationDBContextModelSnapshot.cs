@@ -990,6 +990,10 @@ namespace Infrastructure.Migrations
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("default_fee");
 
+                    b.Property<bool>("FreeShippingForCustomers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("free_shipping_for_customers");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
