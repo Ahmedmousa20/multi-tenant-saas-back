@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -165,6 +166,15 @@ IMapper mapper = mappingConfig.CreateMapper();
 builder.Services.AddSingleton(mapper);
 
 var app = builder.Build();
+
+// Creates or updates the database tables on startup (Database:MigrateOnStartup, on in production):
+// a shared host such as MonsterASP has no way to run "dotnet ef database update" next to the site.
+// Safe with one API instance; with several, run the migrations once from the deployment instead.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var migrationScope = app.Services.CreateScope();
+    await migrationScope.ServiceProvider.GetRequiredService<ApplicationDBContext>().Database.MigrateAsync();
+}
 
 // Creates the platform owner account from configuration when none exists yet.
 await app.SeedPlatformOwnerAsync();

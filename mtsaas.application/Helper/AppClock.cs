@@ -29,7 +29,15 @@ namespace Services.Helper
             if (string.IsNullOrWhiteSpace(timeZoneId))
                 timeZoneId = "Africa/Cairo";
 
-            _timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            try
+            {
+                _timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            }
+            catch (TimeZoneNotFoundException) when (timeZoneId == "Africa/Cairo")
+            {
+                // Windows servers without the IANA names (ICU): the Windows name of the same zone
+                _timeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            }
         }
 
         public DateTime UtcNow => DateTime.UtcNow;
