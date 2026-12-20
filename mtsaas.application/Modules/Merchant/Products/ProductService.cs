@@ -12,6 +12,7 @@ using Services.Generic;
 using Services.Helper;
 using Services.Modules.Merchant.ActivityLogs;
 using System.Linq.Expressions;
+using System.Text.RegularExpressions;
 
 namespace Services.Modules.Merchant.Products
 {
@@ -52,13 +53,32 @@ namespace Services.Modules.Merchant.Products
                 if (id <= 0)
                     throw new BusinessValidationException(ErrorMessages.InvalidId);
 
-                var products = await _repository.GetWithIncludesAndCondition(p => p.Id == id, p => p.Category!, p => p.Images, p => p.PriceTiers);
+                var products = await _repository.GetWithIncludesAndCondition(p => p.Id == id, p => p.Category!, p => p.Images, p => p.PriceTiers, p => p.Variants);
                 var entity = products.FirstOrDefault();
 
                 if (entity == null)
                     throw new NotFoundException(ErrorMessages.NotFound);
 
                 return ConvertToDto(entity);
+            }
+            catch (CustomException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new ExternalServiceException(ErrorMessages.ServiceUnavailable, ex);
+            }
+        }
+
+        // The full catalogue (the product list of the order form): with the packages and the variants,
+        // so the form can fill in the package price and offer the colours / sizes.
+        public override async Task<IEnumerable<ProductModel>> GetAllAsync()
+        {
+            try
+            {
+                var products = await _repository.GetWithIncludesAndCondition(null, p => p.Category!, p => p.PriceTiers, p => p.Variants);
+                return ConvertToDto(products);
             }
             catch (CustomException)
             {
@@ -96,7 +116,7 @@ namespace Services.Modules.Merchant.Products
 
         protected override Expression<Func<Product, object>>[] GetPagingIncludes()
         {
-            return new Expression<Func<Product, object>>[] { p => p.Category!, p => p.Images };
+            return new Expression<Func<Product, object>>[] { p => p.Category!, p => p.Images, p => p.PriceTiers, p => p.Variants };
         }
 
         // The images are loaded with the product so the update can compare them with the list sent by the client.
@@ -105,7 +125,7 @@ namespace Services.Modules.Merchant.Products
         {
             if (id is not int productId) return null;
 
-            var products = await _repository.GetWithIncludesAndCondition(p => p.Id == productId, p => p.Images, p => p.PriceTiers);
+            var products = await _repository.GetWithIncludesAndCondition(p => p.Id == productId, p => p.Images, p => p.PriceTiers, p => p.Variants);
             return products.FirstOrDefault();
         }
 
@@ -144,6 +164,12 @@ namespace Services.Modules.Merchant.Products
             entity.PriceTiers = dto.PriceTiers
                 .Select(tier => new ProductPriceTier { Quantity = tier.Quantity, Price = tier.Price })
                 .ToList();
+            entity.Options = ToOptions(dto.Options);
+            entity.Variants = dto.Variants
+                .Select((variant, index) => ApplyVariant(new ProductVariant(), variant, index))
+                .ToList();
+            if (entity.Variants.Count > 0)
+                entity.StockQuantity = entity.Variants.Sum(variant => variant.StockQuantity);
 
             return entity;
         }
@@ -187,6 +213,31 @@ namespace Services.Modules.Merchant.Products
             }
             foreach (var (quantity, price) in requestedTiers)
                 entity.PriceTiers.Add(new ProductPriceTier { Quantity = quantity, Price = price });
+
+            // Options are replaced as a whole. Variants keep their row (and id) when sent back with their id,
+            // or when the same combination is sent again; the others are deleted (old orders keep the copied name).
+            entity.Options = ToOptions(dto.Options);
+            var kept = new HashSet<ProductVariant>();
+            for (var index = 0; index < dto.Variants.Count; index++)
+            {
+                var input = dto.Variants[index];
+                var (value1, value2) = SplitValues(input.Values);
+                var variant = entity.Variants.FirstOrDefault(v => input.Id != null && v.Id == input.Id && !kept.Contains(v))
+                    ?? entity.Variants.FirstOrDefault(v => v.Value1 == value1 && v.Value2 == value2 && !kept.Contains(v));
+                if (variant == null)
+                {
+                    variant = new ProductVariant();
+                    entity.Variants.Add(variant);
+                }
+                ApplyVariant(variant, input, index);
+                kept.Add(variant);
+            }
+            foreach (var removed in entity.Variants.Where(v => !kept.Contains(v)).ToList())
+                entity.Variants.Remove(removed);
+
+            // With variants, the product stock is their total
+            if (entity.Variants.Count > 0)
+                entity.StockQuantity = entity.Variants.Sum(variant => variant.StockQuantity);
         }
 
         protected override Expression<Func<Product, bool>>? BuildFilter(ProductFilterParams model)
@@ -228,6 +279,102 @@ namespace Services.Modules.Merchant.Products
             var fileNames = dto.Images.Select(image => image.FileName).ToList();
             if (fileNames.Distinct().Count() != fileNames.Count)
                 throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+            NormalizeOptions(dto, fileNames);
+        }
+
+        private const int MaxOptions = 2;
+        private const int MaxOptionValues = 30;
+        private const int MaxVariants = 200;
+        private const int MaxValueImages = 10;
+        private static readonly Regex ColorHexPattern = new("^#[0-9a-fA-F]{6}$", RegexOptions.Compiled);
+
+        // Options: at most two, each with a name and distinct values. Variants: one value of each option,
+        // each combination once, a valid price / stock, and a photo taken from the product images.
+        private static void NormalizeOptions(ProductModel dto, List<string> imageFiles)
+        {
+            dto.Options ??= new List<ProductOptionModel>();
+            dto.Variants ??= new List<ProductVariantModel>();
+
+            if (dto.Options.Count > MaxOptions || dto.Options.Any(option => option is null))
+                throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+            foreach (var option in dto.Options)
+            {
+                option.Name = (option.Name ?? string.Empty).Trim();
+                option.Values ??= new List<ProductOptionValueModel>();
+                if (option.Name.Length is 0 or > 50 || option.Values.Count is 0 or > MaxOptionValues || option.Values.Any(value => value is null))
+                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+                foreach (var value in option.Values)
+                {
+                    value.Value = (value.Value ?? string.Empty).Trim();
+                    value.ColorHex = string.IsNullOrWhiteSpace(value.ColorHex) ? null : value.ColorHex.Trim().ToLowerInvariant();
+                    value.Images = (value.Images ?? new List<string>())
+                        .Where(file => !string.IsNullOrWhiteSpace(file))
+                        .Select(file => file.Trim())
+                        .Distinct()
+                        .ToList();
+                    if (value.Value.Length is 0 or > ProductVariant.MaxValueLength
+                        || (value.ColorHex != null && !ColorHexPattern.IsMatch(value.ColorHex))
+                        || value.Images.Count > MaxValueImages
+                        || value.Images.Any(file => !imageFiles.Contains(file)))
+                        throw new BusinessValidationException(ErrorMessages.InvalidInput);
+                }
+
+                if (option.Values.Select(value => value.Value).Distinct().Count() != option.Values.Count)
+                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
+            }
+
+            if (dto.Options.Select(option => option.Name).Distinct().Count() != dto.Options.Count)
+                throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+            if (dto.Options.Count == 0 ? dto.Variants.Count > 0 : dto.Variants.Count is 0 or > MaxVariants)
+                throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+            var combinations = new HashSet<string>();
+            foreach (var variant in dto.Variants)
+            {
+                if (variant is null)
+                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+                variant.Values = (variant.Values ?? new List<string>()).Select(value => (value ?? string.Empty).Trim()).ToList();
+                variant.ImageFileName = string.IsNullOrWhiteSpace(variant.ImageFileName) ? null : variant.ImageFileName.Trim();
+
+                if (variant.Values.Count != dto.Options.Count
+                    || variant.Values.Where((value, index) => dto.Options[index].Values.All(v => v.Value != value)).Any()
+                    || !combinations.Add(string.Join("\u0001", variant.Values))
+                    || variant.StockQuantity is < 0 or > 1_000_000
+                    || (variant.Price is decimal price && (price < 0 || price > 9_999_999 || decimal.Round(price, 2) != price))
+                    || (variant.ImageFileName != null && !imageFiles.Contains(variant.ImageFileName)))
+                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
+
+                // A combination with no photo of its own shows the main photo of its colour
+                variant.ImageFileName ??= variant.Values
+                    .Select((value, index) => dto.Options[index].Values.First(v => v.Value == value).Images.FirstOrDefault())
+                    .FirstOrDefault(file => file != null);
+            }
+        }
+
+        private static List<ProductOption> ToOptions(List<ProductOptionModel> options)
+            => options.Select(option => new ProductOption
+            {
+                Name = option.Name,
+                Values = option.Values.Select(value => new ProductOptionValue { Value = value.Value, ColorHex = value.ColorHex, Images = value.Images.ToList() }).ToList()
+            }).ToList();
+
+        private static (string Value1, string? Value2) SplitValues(List<string> values)
+            => (values[0], values.Count > 1 ? values[1] : null);
+
+        private static ProductVariant ApplyVariant(ProductVariant variant, ProductVariantModel input, int index)
+        {
+            (variant.Value1, variant.Value2) = SplitValues(input.Values);
+            variant.Price = input.Price;
+            variant.StockQuantity = input.StockQuantity;
+            variant.ImageFileName = input.ImageFileName;
+            variant.IsActive = input.IsActive;
+            variant.SortOrder = index;
+            return variant;
         }
 
         private async Task ValidateSku(string? sku, int? productId)

@@ -33,12 +33,24 @@ namespace Services.Mapping
             CreateMap<ProductModel, Product>().IgnoreBaseFields()
                 .ForMember(destination => destination.Images, options => options.Ignore())
                 .ForMember(destination => destination.PriceTiers, options => options.Ignore())
+                .ForMember(destination => destination.Options, options => options.Ignore())
+                .ForMember(destination => destination.Variants, options => options.Ignore())
+                .ForMember(destination => destination.StockQuantity, options => options.Condition(source => source.Variants == null || source.Variants.Count == 0))
                 .ForMember(destination => destination.Category, options => options.Ignore());
             CreateMap<Product, ProductModel>()
                 .ForMember(destination => destination.CategoryName, options => options.MapFrom(source => source.Category != null ? source.Category.Name : null))
                 .ForMember(destination => destination.Images, options => options.MapFrom(source => source.Images.OrderBy(image => image.SortOrder)))
-                .ForMember(destination => destination.PriceTiers, options => options.MapFrom(source => source.PriceTiers.OrderBy(tier => tier.Quantity)));
+                .ForMember(destination => destination.PriceTiers, options => options.MapFrom(source => source.PriceTiers.OrderBy(tier => tier.Quantity)))
+                .ForMember(destination => destination.Variants, options => options.MapFrom(source => source.Variants.OrderBy(variant => variant.SortOrder)));
             CreateMap<ProductPriceTier, ProductPriceTierModel>();
+            CreateMap<ProductOption, ProductOptionModel>();
+            CreateMap<ProductOptionValue, ProductOptionValueModel>();
+            CreateMap<ProductVariant, ProductVariantModel>()
+                .ForMember(destination => destination.Values, options => options.MapFrom(source => source.Value2 == null
+                    ? new List<string> { source.Value1 }
+                    : new List<string> { source.Value1, source.Value2 }))
+                .ForMember(destination => destination.Name, options => options.MapFrom(source => source.Value2 == null ? source.Value1 : source.Value1 + " / " + source.Value2))
+                .ForMember(destination => destination.ImageUrl, options => options.MapFrom(source => source.ImageFileName == null ? null : UploadPaths.GetUrl(source.TenantId, source.ImageFileName)));
             CreateMap<ProductImage, ProductImageModel>()
                 .ForMember(destination => destination.Url, options => options.MapFrom(source => UploadPaths.GetUrl(source.TenantId, source.FileName)));
             CreateMap<Product, BaseLookupModel>();
@@ -65,7 +77,32 @@ namespace Services.Mapping
                 .ForMember(destination => destination.ImageUrl, options => options.MapFrom(source => source.Images
                     .OrderBy(image => image.SortOrder)
                     .Select(image => UploadPaths.GetUrl(image.TenantId, image.FileName))
-                    .FirstOrDefault()));
+                    .FirstOrDefault()))
+                .ForMember(destination => destination.PriceTiers, options => options.MapFrom(source => source.PriceTiers.OrderBy(tier => tier.Quantity)))
+                .ForMember(destination => destination.Options, options => options.MapFrom(source => source.Options
+                    .Select(option => new StoreProductOptionModel
+                    {
+                        Name = option.Name,
+                        Values = option.Values.Select(value => new StoreProductOptionValueModel
+                        {
+                            Value = value.Value,
+                            ColorHex = value.ColorHex,
+                            Images = value.Images.Select(file => UploadPaths.GetUrl(source.TenantId, file)).ToList()
+                        }).ToList()
+                    })
+                    .ToList()))
+                .ForMember(destination => destination.Variants, options => options.MapFrom(source => source.Variants
+                    .Where(variant => variant.IsActive)
+                    .OrderBy(variant => variant.SortOrder)
+                    .Select(variant => new StoreProductVariantModel
+                    {
+                        Id = variant.Id,
+                        Values = variant.Value2 == null ? new List<string> { variant.Value1 } : new List<string> { variant.Value1, variant.Value2 },
+                        Price = variant.Price ?? source.Price,
+                        ImageUrl = variant.ImageFileName == null ? null : UploadPaths.GetUrl(variant.TenantId, variant.ImageFileName)
+                    })
+                    .ToList()));
+            CreateMap<ProductPriceTier, StorePriceTierModel>();
             #endregion
         }
     }

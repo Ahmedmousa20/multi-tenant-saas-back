@@ -6,9 +6,17 @@ namespace Core.Models.Store
     public class PlaceOrderModel
     {
         public const int MaxQuantity = 100;
+        public const int MaxLines = 30;
 
-        [Range(1, int.MaxValue)]
+        // The basket: one line per product and variant. When it is empty, product_id / variant_id / quantity
+        // below are the one product ordered (the older single-product form).
+        [MaxLength(MaxLines)]
+        public List<PlaceOrderLineModel> Lines { get; set; } = new List<PlaceOrderLineModel>();
+
+        [Range(0, int.MaxValue)]
         public int ProductId { get; set; }
+
+        public int? VariantId { get; set; }
 
         [Range(1, MaxQuantity)]
         public int Quantity { get; set; } = 1;
@@ -47,7 +55,19 @@ namespace Core.Models.Store
         public string? CaptchaToken { get; set; }
     }
 
-    // Shown on the confirmation page
+    public class PlaceOrderLineModel
+    {
+        [Range(1, int.MaxValue)]
+        public int ProductId { get; set; }
+
+        // Required when the product has variants (colour / size)
+        public int? VariantId { get; set; }
+
+        [Range(1, PlaceOrderModel.MaxQuantity)]
+        public int Quantity { get; set; } = 1;
+    }
+
+    // Shown on the confirmation page. product_name / quantity / unit_price describe the first line.
     public class OrderConfirmationModel
     {
         public int OrderNumber { get; set; }
@@ -55,5 +75,14 @@ namespace Core.Models.Store
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
         public decimal TotalAmount { get; set; }
+        public List<OrderConfirmationLineModel> Lines { get; set; } = new List<OrderConfirmationLineModel>();
+    }
+
+    public class OrderConfirmationLineModel
+    {
+        public string ProductName { get; set; } = string.Empty;
+        public string? VariantName { get; set; }
+        public int Quantity { get; set; }
+        public decimal UnitPrice { get; set; }
     }
 }

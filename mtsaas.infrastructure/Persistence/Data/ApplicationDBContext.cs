@@ -45,6 +45,7 @@ public class ApplicationDBContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<Category> Categories { get; set; }
     public DbSet<Product> Products { get; set; }
     public DbSet<ProductImage> ProductImages { get; set; }
+    public DbSet<ProductVariant> ProductVariants { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderLine> OrderLines { get; set; }
     public DbSet<ShippingSettings> ShippingSettings { get; set; }
@@ -64,6 +65,7 @@ public class ApplicationDBContext : IdentityDbContext<ApplicationUser, Applicati
         builder.ApplyConfiguration(new ApplicationRoleConfiguration());
         builder.ApplyConfiguration(new CategoryConfiguration());
         builder.ApplyConfiguration(new ProductConfiguration());
+        builder.ApplyConfiguration(new ProductVariantConfiguration());
         builder.ApplyConfiguration(new OrderConfiguration());
         builder.ApplyConfiguration(new OrderLineConfiguration());
         builder.ApplyConfiguration<ShippingSettings>(new ShippingConfiguration());

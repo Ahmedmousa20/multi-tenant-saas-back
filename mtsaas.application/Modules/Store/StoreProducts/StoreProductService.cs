@@ -59,7 +59,9 @@ namespace Services.Modules.Store.StoreProducts
                 var products = await _repository.GetWithIncludesAndCondition(
                     p => p.Id == id && p.IsActive && p.Category!.IsActive,
                     p => p.Category!,
-                    p => p.Images);
+                    p => p.Images,
+                    p => p.PriceTiers,
+                    p => p.Variants);
 
                 var entity = products.FirstOrDefault();
 

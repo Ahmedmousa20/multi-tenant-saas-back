@@ -171,7 +171,7 @@ public partial class OrderService
             throw new BusinessValidationException(ErrorMessages.OrderInvalidGovernorate);
 
         var ids = model.Lines.Select(line => line.ProductId).Distinct().ToArray();
-        var products = (await _productRepository.FindByCondition(product => ids.Contains(product.Id)))
+        var products = (await _productRepository.GetWithIncludesAndCondition(product => ids.Contains(product.Id), product => product.Variants))
             .ToDictionary(product => product.Id);
         var existing = order.Lines.ToDictionary(line => line.Id);
 
@@ -187,8 +187,32 @@ public partial class OrderService
                 throw InvalidInput();
             if (!product.IsActive && (line.Id == 0 || line.ProductId != product.Id))
                 throw new BusinessValidationException(ErrorMessages.StoreProductNotAvailable);
-            if (line.ProductId != product.Id)
+            var productChanged = line.ProductId != product.Id;
+            if (productChanged)
+            {
                 line.ProductName = product.Name;
+            }
+
+            // The variant: one of this product's. A new line (or a line moved to another product) of a product
+            // with variants must name one; an old line made before the product had variants may stay without.
+            if (input.VariantId is int variantId)
+            {
+                var variant = product.Variants.FirstOrDefault(v => v.Id == variantId) ?? throw InvalidInput();
+                if (!variant.IsActive && line.VariantId != variant.Id)
+                    throw new BusinessValidationException(ErrorMessages.StoreProductNotAvailable);
+                if (line.VariantId != variant.Id || productChanged)
+                    line.VariantName = variant.DisplayName;
+                line.VariantId = variant.Id;
+            }
+            else if (product.Variants.Count > 0 && (line.Id == 0 || productChanged || line.VariantId != null))
+            {
+                throw InvalidInput();
+            }
+            else
+            {
+                line.VariantId = null;
+                line.VariantName = null;
+            }
 
             line.ProductId = product.Id;
             line.Quantity = input.Quantity;
@@ -230,19 +254,20 @@ public partial class OrderService
             throw InvalidInput();
     }
 
-    private static Dictionary<int, int> GetDeductedStock(Order order)
+    // The pieces taken out of the stock by this order, per product and variant
+    private static Dictionary<(int ProductId, int? VariantId), int> GetDeductedStock(Order order)
     {
         if (!order.StockDeducted)
             return [];
 
-        return order.Lines.GroupBy(line => line.ProductId)
+        return order.Lines.GroupBy(line => (line.ProductId, line.VariantId))
             .ToDictionary(lines => lines.Key, lines => lines.Sum(line => line.DeliveredQuantity ?? line.Quantity));
     }
 
-    private async Task SaveOrderAsync(Order order, Dictionary<int, int> previousStock)
+    private async Task SaveOrderAsync(Order order, Dictionary<(int ProductId, int? VariantId), int> previousStock)
     {
         var currentStock = GetDeductedStock(order);
-        var adjustments = previousStock.Keys.Union(currentStock.Keys).Order()
+        var adjustments = previousStock.Keys.Union(currentStock.Keys).OrderBy(key => key.ProductId).ThenBy(key => key.VariantId)
             .Select(id => (Id: id, Quantity: previousStock.GetValueOrDefault(id) - currentStock.GetValueOrDefault(id)))
             .Where(adjustment => adjustment.Quantity != 0)
             .ToArray();
@@ -259,7 +284,7 @@ public partial class OrderService
         {
             await _repository.SaveChangesAsync();
             foreach (var adjustment in adjustments)
-                await _productRepository.AdjustStockAsync(adjustment.Id, adjustment.Quantity);
+                await _productRepository.AdjustStockAsync(adjustment.Id.ProductId, adjustment.Id.VariantId, adjustment.Quantity);
             await _repository.CommitAsync();
         }
         catch

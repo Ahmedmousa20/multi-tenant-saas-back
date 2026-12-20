@@ -37,6 +37,59 @@ namespace Core.Models.Merchant
 
         // Quantity packages, by quantity.
         public List<ProductPriceTierModel> PriceTiers { get; set; } = new List<ProductPriceTierModel>();
+
+        // Colour, size...: at most two, in display order
+        public List<ProductOptionModel> Options { get; set; } = new List<ProductOptionModel>();
+
+        // One per combination of option values. When there are variants, StockQuantity is their total (read only).
+        public List<ProductVariantModel> Variants { get; set; } = new List<ProductVariantModel>();
+    }
+
+    public class ProductOptionModel
+    {
+        [StringLength(50)]
+        public string Name { get; set; } = string.Empty;
+
+        public List<ProductOptionValueModel> Values { get; set; } = new List<ProductOptionValueModel>();
+    }
+
+    public class ProductOptionValueModel
+    {
+        [StringLength(50)]
+        public string Value { get; set; } = string.Empty;
+
+        // #RRGGBB, for a colour
+        [StringLength(7)]
+        public string? ColorHex { get; set; }
+
+        // File names of product images; the first one is the main photo of the value
+        public List<string> Images { get; set; } = new List<string>();
+    }
+
+    public class ProductVariantModel
+    {
+        // Sent back for an existing variant, so its old orders keep pointing to it
+        public int? Id { get; set; }
+
+        // One value per option, in the order of the options
+        public List<string> Values { get; set; } = new List<string>();
+
+        // Null = the product price
+        public decimal? Price { get; set; }
+
+        public int StockQuantity { get; set; }
+
+        // One of the product's images (its file name)
+        [StringLength(100)]
+        public string? ImageFileName { get; set; }
+
+        // Read only
+        public string? ImageUrl { get; set; }
+
+        public bool IsActive { get; set; } = true;
+
+        // Read only: "أحمر / XL"
+        public string? Name { get; set; }
     }
 
     public class ProductCountsModel

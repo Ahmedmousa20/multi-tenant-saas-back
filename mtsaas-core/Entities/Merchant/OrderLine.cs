@@ -12,6 +12,14 @@ namespace Core.Entities.Merchant
         public int ProductId { get; set; }
         public Product? Product { get; set; }
 
+        // The variant ordered (colour / size), when the product has options. Null after the variant is deleted:
+        // VariantName keeps what was ordered.
+        public int? VariantId { get; set; }
+        public ProductVariant? Variant { get; set; }
+
+        [StringLength(100)]
+        public string? VariantName { get; set; }
+
         // Copied from the product when the order is placed, so later product edits do not change old orders.
         [StringLength(200)]
         [Required]

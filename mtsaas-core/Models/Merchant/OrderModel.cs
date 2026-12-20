@@ -27,6 +27,9 @@ namespace Core.Models.Merchant
         public int Id { get; set; }
         public int ProductId { get; set; }
         public string ProductName { get; set; } = string.Empty;
+        public int? VariantId { get; set; }
+        // "أحمر / XL", copied when the line was made
+        public string? VariantName { get; set; }
         public decimal UnitPrice { get; set; }
         public int Quantity { get; set; }
         public int? DeliveredQuantity { get; set; }
