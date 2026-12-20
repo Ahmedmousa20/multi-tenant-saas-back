@@ -59,6 +59,14 @@ namespace Services.Modules.Merchant.Orders
             }
         }
 
+        public Task<int> CountNewOrdersAsync(DateTime? sinceUtc = null)
+            => sinceUtc is DateTime since
+                ? _repository.CountAsync(o => o.Status == OrderStatuses.New && o.CreatedAt > since)
+                : _repository.CountAsync(o => o.Status == OrderStatuses.New);
+
+        public Task<List<OrderNotificationModel>> GetLatestNewOrdersAsync(int take)
+            => _repository.GetLatestNewOrdersAsync(Math.Clamp(take, 1, 50));
+
         public async Task<DashboardModel> GetDashboardAsync()
         {
             try
@@ -117,39 +125,6 @@ namespace Services.Modules.Merchant.Orders
                         .Select(offset => chartFrom.AddDays(offset))
                         .Select(day => new DailyCountModel { Date = day, Count = perDay.GetValueOrDefault(day) })
                         .ToList(),
-                };
-            }
-            catch (CustomException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw new ExternalServiceException(ErrorMessages.ServiceUnavailable, ex);
-            }
-        }
-
-        public async Task<OrderReportModel> GetReportAsync(OrderReportFilterModel model)
-        {
-            try
-            {
-                if (model == null)
-                    throw new BusinessValidationException(ErrorMessages.InvalidInput);
-
-                ValidateRange(model.DateFrom, model.DateTo);
-
-                var filter = AddDateRange(null, model.DateFrom, model.DateTo);
-
-                if (model.CategoryId != null)
-                {
-                    var categoryId = model.CategoryId.Value;
-                    Expression<Func<Order, bool>> categoryFilter = o => o.Lines.Any(line => line.Product!.CategoryId == categoryId);
-                    filter = filter == null ? categoryFilter : filter.AndAlso(categoryFilter);
-                }
-
-                return new OrderReportModel
-                {
-                    OrdersCount = await _repository.CountAsync(filter)
                 };
             }
             catch (CustomException)

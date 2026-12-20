@@ -20,7 +20,15 @@ namespace Services.Modules.Platform.Tenants
     {
         // A DNS label: lowercase letters, digits and hyphens, not starting or ending with a hyphen.
         private static readonly Regex SubdomainRegex = new Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", RegexOptions.Compiled);
-        private static readonly string[] ReservedSubdomains = { "www", "api", "app", "mail" };
+        // The subdomain is the store slug of the storefront address ({domain}/store/{slug}). Names of the site's own
+        // routes and hosts are kept free, so they can never be confused with a store (now or if subdomains return).
+        private static readonly string[] ReservedSubdomains =
+        {
+            "www", "api", "app", "mail", "admin", "login", "logout", "register", "signup", "account",
+            "dashboard", "tenants", "store", "stores", "shop", "d", "p", "assets", "static", "uploads",
+            "media", "cdn", "help", "support", "about", "terms", "privacy", "blog", "docs", "status",
+            "unavailable", "404", "401", "healthcheck", "swagger"
+        };
 
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IAppClock _clock;

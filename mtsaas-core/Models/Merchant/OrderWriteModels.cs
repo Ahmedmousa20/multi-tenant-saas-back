@@ -40,6 +40,9 @@ public class OrderWriteLineModel
 {
     public int? Id { get; set; }
     public int ProductId { get; set; }
+
+    // Required for a new line of a product that has variants (colour / size)
+    public int? VariantId { get; set; }
     public int Quantity { get; set; }
     public int? DeliveredQuantity { get; set; }
     public decimal UnitPrice { get; set; }

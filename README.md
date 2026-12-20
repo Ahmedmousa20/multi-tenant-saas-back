@@ -93,6 +93,16 @@ public class CategoriesController
 You need the .NET 10 SDK, PostgreSQL and `dotnet-ef`.
 Set the connection string and the platform owner login in `mtsaas-api/appsettings.Development.json`.
 
+Configuration is read from `appsettings.json` (shared values) and then from `appsettings.{Environment}.json`,
+which overrides it. The environment comes from `ASPNETCORE_ENVIRONMENT`:
+
+- `Development` (set by `Properties/launchSettings.json`, so `dotnet run` and Visual Studio use it): `appsettings.Development.json`, domain `localhost`
+- `Production` (the default when the variable is not set, e.g. on the server): `appsettings.Production.json`, domain `mosatec.com`
+
+Do not commit production secrets (connection string, CAPTCHA secret, owner password) to `appsettings.Production.json`:
+set them on the server as environment variables, which override the files, e.g.
+`ConnectionStrings__myConnection`, `Captcha__SecretKey`, `PlatformOwner__Password`.
+
     dotnet ef migrations add InitialCreate --project mtsaas.infrastructure --startup-project mtsaas-api
     dotnet ef database update --project mtsaas.infrastructure --startup-project mtsaas-api
     dotnet run --project mtsaas-api

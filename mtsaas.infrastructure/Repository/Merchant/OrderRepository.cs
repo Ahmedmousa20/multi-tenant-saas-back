@@ -60,6 +60,23 @@ namespace Infrastructure.Repository.Merchant
         public Task<List<DateTime>> GetCreatedAtAsync(Expression<Func<Order, bool>> filter)
             => Context.Orders.Where(filter).Select(order => order.CreatedAt).ToListAsync();
 
+        public Task<List<OrderNotificationModel>> GetLatestNewOrdersAsync(int take)
+            => Context.Orders.AsNoTracking()
+                .Where(order => order.Status == OrderStatuses.New)
+                .OrderByDescending(order => order.CreatedAt)
+                .Take(take)
+                .Select(order => new OrderNotificationModel
+                {
+                    OrderId = order.Id,
+                    OrderNumber = order.OrderNumber,
+                    CustomerName = order.CustomerName,
+                    ProductName = order.Lines.OrderBy(line => line.Id).Select(line => line.ProductName).FirstOrDefault() ?? string.Empty,
+                    Quantity = order.Lines.Sum(line => line.Quantity),
+                    TotalAmount = order.TotalAmount,
+                    CreatedAt = order.CreatedAt
+                })
+                .ToListAsync();
+
         public Task<List<ProductOrderFact>> GetProductFactsAsync(int productId, DateTime? fromUtc, DateTime? toUtc)
         {
             var lines = Context.OrderLines.Where(line => line.ProductId == productId);
@@ -76,7 +93,9 @@ namespace Infrastructure.Repository.Merchant
                 Quantity = line.Quantity,
                 DeliveredQuantity = line.DeliveredQuantity,
                 UnitPrice = line.UnitPrice,
+                UnitCost = line.UnitCost,
                 CarrierShippingCost = line.Order.CarrierShippingCost,
+                CustomerShippingFee = line.Order.ShippingFee,
                 OrderProductsTotal = line.Order.Lines.Sum(other => other.UnitPrice * (other.DeliveredQuantity ?? other.Quantity)),
             }).ToListAsync();
         }

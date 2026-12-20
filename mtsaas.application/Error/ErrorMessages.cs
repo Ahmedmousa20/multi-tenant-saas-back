@@ -51,10 +51,17 @@ namespace Services.Error
         #region Merchant
         public const string ProductCategoryNotFound = "PRODUCT_CATEGORY_NOT_FOUND";
         public const string ProductCategoryInactive = "PRODUCT_CATEGORY_INACTIVE";
+        public const string ProductCategoryHasSubcategories = "PRODUCT_CATEGORY_HAS_SUBCATEGORIES";
+        public const string CategoryInvalidParent = "CATEGORY_INVALID_PARENT";
+        public const string CategoryParentHasProducts = "CATEGORY_PARENT_HAS_PRODUCTS";
+        public const string SubCategoryHasProducts = "SUB_CATEGORY_HAS_PRODUCTS";
+        public const string SubCategoryDuplicateName = "SUB_CATEGORY_DUPLICATE_NAME";
+        public const string StoreHeroInvalid = "STORE_HERO_INVALID";
         public const string ProductImageNotFound = "PRODUCT_IMAGE_NOT_FOUND";
         public const string FileInvalid = "FILE_INVALID";
         public const string FileTypeNotAllowed = "FILE_TYPE_NOT_ALLOWED";
         public const string FileTooLarge = "FILE_TOO_LARGE";
+        public const string VideoTooLong = "VIDEO_TOO_LONG";
         public const string OrderInvalidStatus = "ORDER_INVALID_STATUS";
         public const string OrderDeliveredStatusLocked = "ORDER_DELIVERED_STATUS_LOCKED";
         public const string OrderReportInvalidRange = "ORDER_REPORT_INVALID_RANGE";
@@ -121,17 +128,24 @@ namespace Services.Error
             { SubscriptionSuspended, "Subscription suspended. Please contact the service provider." },
             { TenantRequired, "This action is only available inside a store." },
             { TenantMismatch, "This record belongs to another store." },
-            { TenantInvalidSubdomain, "Subdomain may contain lowercase English letters, digits and hyphens only." },
-            { TenantSubdomainReserved, "This subdomain is reserved." },
-            { TenantSubdomainExists, "This subdomain is already used by another store." },
+            { TenantInvalidSubdomain, "The store link may contain lowercase English letters, digits and hyphens only." },
+            { TenantSubdomainReserved, "This store link is reserved." },
+            { TenantSubdomainExists, "This store link is already used by another store." },
             { TenantMerchantCredentialsRequired, "The merchant user name and password are required." },
 
             { ProductCategoryNotFound, "The selected category does not exist." },
             { ProductCategoryInactive, "The selected category is not active." },
+            { ProductCategoryHasSubcategories, "This category has sub categories: choose one of them." },
+            { CategoryInvalidParent, "Categories go up to three levels: main category, sub category, and one level under it." },
+            { CategoryParentHasProducts, "This category has products. Move them to another category before adding sub categories to it." },
+            { SubCategoryHasProducts, "A sub category that has products cannot be removed. Move its products first." },
+            { SubCategoryDuplicateName, "Two sub categories have the same name." },
+            { StoreHeroInvalid, "The cover image must be at least 1200 × 450 pixels, wide (about 8:3)." },
             { ProductImageNotFound, "One of the images was not uploaded. Please upload it again." },
             { FileInvalid, "The file is empty or damaged." },
             { FileTypeNotAllowed, "Only JPG, PNG and WEBP images are allowed." },
             { FileTooLarge, "The file is larger than the allowed size." },
+            { VideoTooLong, "The video is longer than the allowed length." },
             { OrderInvalidStatus, "The order status is invalid." },
             { OrderDeliveredStatusLocked, "A delivered order can only be changed to returned, refused, or cancelled." },
             { OrderReportInvalidRange, "The start date must not be after the end date." },

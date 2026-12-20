@@ -4,6 +4,9 @@ public class ShippingSettingsModel
 {
     public decimal DefaultFee { get; set; }
 
+    // Storefront customers pay no shipping
+    public bool FreeShippingForCustomers { get; set; }
+
     // Only the governorates that have their own fee.
     public List<ShippingGovernorateFeeModel> Fees { get; set; } = [];
 
@@ -26,6 +29,7 @@ public class ShippingScheduleDayModel
 public class ShippingFeesWriteModel
 {
     public decimal DefaultFee { get; set; }
+    public bool FreeShippingForCustomers { get; set; }
     public List<ShippingGovernorateFeeModel> Fees { get; set; } = [];
 }
 

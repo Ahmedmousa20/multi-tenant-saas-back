@@ -11,6 +11,6 @@ namespace Services.Modules.Store.StoreProducts
     {
         Task<PaginatedResult<StoreProductModel>> GetProductsAsync(PagingAndSortingParams pagingAndSortingParams, StoreProductFilterParams model);
         Task<StoreProductModel> GetProductAsync(int id);
-        Task<IEnumerable<BaseLookupModel>> GetCategoriesAsync();
+        Task<IEnumerable<StoreCategoryModel>> GetCategoriesAsync();
     }
 }

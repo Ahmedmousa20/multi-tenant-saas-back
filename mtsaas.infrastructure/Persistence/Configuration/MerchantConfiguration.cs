@@ -1,6 +1,8 @@
 using Core.Entities.Merchant;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using System.Text.Json;
 
 namespace Infrastructure.Persistence.Configuration
 {
@@ -9,6 +11,11 @@ namespace Infrastructure.Persistence.Configuration
         public void Configure(EntityTypeBuilder<Category> builder)
         {
             builder.HasIndex(c => c.TenantId);
+            // A main category cannot be removed while it has sub categories
+            builder.HasOne(c => c.Parent)
+                .WithMany(c => c.Children)
+                .HasForeignKey(c => c.ParentId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 
@@ -36,6 +43,34 @@ namespace Infrastructure.Persistence.Configuration
                 .WithOne(i => i.Product)
                 .HasForeignKey(i => i.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasMany(p => p.Variants)
+                .WithOne(v => v.Product)
+                .HasForeignKey(v => v.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // The options are a small list read and written with the product: one jsonb column.
+            builder.Property(p => p.Options)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    options => JsonSerializer.Serialize(options, OptionsJson),
+                    json => JsonSerializer.Deserialize<List<ProductOption>>(json, OptionsJson) ?? new List<ProductOption>())
+                .Metadata.SetValueComparer(new ValueComparer<List<ProductOption>>(
+                    (left, right) => JsonSerializer.Serialize(left, OptionsJson) == JsonSerializer.Serialize(right, OptionsJson),
+                    options => JsonSerializer.Serialize(options, OptionsJson).GetHashCode(),
+                    options => JsonSerializer.Deserialize<List<ProductOption>>(JsonSerializer.Serialize(options, OptionsJson), OptionsJson)!));
+            builder.Property(p => p.Options).HasDefaultValueSql("'[]'::jsonb");
+        }
+
+        private static readonly JsonSerializerOptions OptionsJson = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+    }
+
+    public class ProductVariantConfiguration : IEntityTypeConfiguration<ProductVariant>
+    {
+        public void Configure(EntityTypeBuilder<ProductVariant> builder)
+        {
+            builder.HasIndex(v => new { v.ProductId, v.Value1, v.Value2 }).IsUnique().AreNullsDistinct(false);
+            builder.Ignore(v => v.DisplayName);
         }
     }
 
@@ -67,6 +102,12 @@ namespace Infrastructure.Persistence.Configuration
                 .WithMany()
                 .HasForeignKey(l => l.ProductId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // A deleted variant leaves its old order lines with only the copied VariantName.
+            builder.HasOne(l => l.Variant)
+                .WithMany()
+                .HasForeignKey(l => l.VariantId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
     }
 

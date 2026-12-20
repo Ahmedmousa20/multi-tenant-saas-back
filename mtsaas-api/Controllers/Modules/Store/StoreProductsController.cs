@@ -41,7 +41,7 @@ namespace WebApi.Controllers.Modules.Store
         public async Task<IActionResult> GetCategories()
         {
             var result = await _storeProductService.GetCategoriesAsync();
-            var apiResponse = ApiResponse<IEnumerable<BaseLookupModel>>.Success(result);
+            var apiResponse = ApiResponse<IEnumerable<StoreCategoryModel>>.Success(result);
             return Ok(apiResponse);
         }
     }

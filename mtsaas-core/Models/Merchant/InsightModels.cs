@@ -44,7 +44,13 @@ public class ProductOrderFact
     public int Quantity { get; set; }
     public int? DeliveredQuantity { get; set; }
     public decimal UnitPrice { get; set; }
+
+    // The piece cost saved on the order line when it was added (not the product's cost now).
+    public decimal UnitCost { get; set; }
     public decimal CarrierShippingCost { get; set; }
+
+    // Shipping fee the customer paid on the order (0 when shipping was free for the customer).
+    public decimal CustomerShippingFee { get; set; }
 
     // Sum of every line of the order (unit price x delivered or ordered quantity), to share the carrier cost.
     public decimal OrderProductsTotal { get; set; }
@@ -119,6 +125,18 @@ public class ProductProfitabilityDayModel
     public decimal? CostPerResult { get; set; }
     public decimal? CostPerDeliveredOrder { get; set; }
     public decimal NetSales { get; set; }
+
+    // Parts of Expenses the server works out itself (shown even when the day's expenses were not entered):
+    // pieces delivered, their cost (unit cost x pieces) and the shipping the store pays (carrier cost minus
+    // what customers paid; can be negative).
+    public int DeliveredPieces { get; set; }
+
+    // Piece cost of the day's delivered pieces, from the cost saved on each order line (an average when the
+    // lines were made at different costs). Null when nothing was delivered.
+    public decimal? UnitCost { get; set; }
+    public decimal ProductCost { get; set; }
+    public decimal ShippingCost { get; set; }
+
     public decimal? Expenses { get; set; }
     public decimal? Profit { get; set; }
     public decimal? Margin { get; set; }

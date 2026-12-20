@@ -28,5 +28,13 @@ namespace WebApi.Controllers.Modules.Store
             var apiResponse = ApiResponse<OrderConfirmationModel>.Success(result);
             return Ok(apiResponse);
         }
+
+        [HttpGet("shipping-fees")]
+        public async Task<IActionResult> GetShippingFees()
+        {
+            var result = await _storeOrderService.GetShippingFeesAsync();
+            var apiResponse = ApiResponse<StoreShippingFeesModel>.Success(result);
+            return Ok(apiResponse);
+        }
     }
 }

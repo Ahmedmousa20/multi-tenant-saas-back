@@ -140,6 +140,10 @@ namespace Infrastructure.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("parent_id");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -161,6 +165,9 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_categories");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_categories_parent_id");
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_categories_tenant_id");
@@ -415,6 +422,10 @@ namespace Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("tenant_id");
 
+                    b.Property<decimal>("UnitCost")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("unit_cost");
+
                     b.Property<decimal>("UnitPrice")
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("unit_price");
@@ -428,6 +439,15 @@ namespace Infrastructure.Migrations
                         .HasColumnType("character varying(450)")
                         .HasColumnName("updated_by_user_id");
 
+                    b.Property<int?>("VariantId")
+                        .HasColumnType("integer")
+                        .HasColumnName("variant_id");
+
+                    b.Property<string>("VariantName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("variant_name");
+
                     b.HasKey("Id")
                         .HasName("pk_order_lines");
 
@@ -439,6 +459,9 @@ namespace Infrastructure.Migrations
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_order_lines_tenant_id");
+
+                    b.HasIndex("VariantId")
+                        .HasDatabaseName("ix_order_lines_variant_id");
 
                     b.ToTable("order_lines", (string)null);
                 });
@@ -495,6 +518,13 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("options")
+                        .HasDefaultValueSql("'[]'::jsonb");
 
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric(10,2)")
@@ -740,6 +770,94 @@ namespace Infrastructure.Migrations
                     b.ToTable("product_price_tiers", (string)null);
                 });
 
+            modelBuilder.Entity("Core.Entities.Merchant.ProductVariant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("ImageFileName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("image_file_name");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<decimal?>("Price")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("price");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer")
+                        .HasColumnName("product_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<int>("StockQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("stock_quantity");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<string>("Value1")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("value1");
+
+                    b.Property<string>("Value2")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("value2");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_variants");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_product_variants_tenant_id");
+
+                    b.HasIndex("ProductId", "Value1", "Value2")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_variants_product_id_value1_value2");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ProductId", "Value1", "Value2"), false);
+
+                    b.ToTable("product_variants", (string)null);
+                });
+
             modelBuilder.Entity("Core.Entities.Merchant.ShippingGovernorateFee", b =>
                 {
                     b.Property<int>("Id")
@@ -876,6 +994,10 @@ namespace Infrastructure.Migrations
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("default_fee");
 
+                    b.Property<bool>("FreeShippingForCustomers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("free_shipping_for_customers");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -903,6 +1025,58 @@ namespace Infrastructure.Migrations
                         .HasDatabaseName("ix_shipping_settings_tenant_id");
 
                     b.ToTable("shipping_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Entities.Merchant.StoreSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("HeroImageFileName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("hero_image_file_name");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_settings");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_store_settings_tenant_id");
+
+                    b.ToTable("store_settings", (string)null);
                 });
 
             modelBuilder.Entity("Core.Entities.Platform.Tenant", b =>
@@ -1306,12 +1480,20 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Core.Entities.Merchant.Category", b =>
                 {
+                    b.HasOne("Core.Entities.Merchant.Category", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_categories_categories_parent_id");
+
                     b.HasOne("Core.Entities.Platform.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_categories_tenants_tenant_id");
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("Core.Entities.Merchant.Order", b =>
@@ -1364,9 +1546,17 @@ namespace Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_order_lines_tenants_tenant_id");
 
+                    b.HasOne("Core.Entities.Merchant.ProductVariant", "Variant")
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_order_lines_product_variants_variant_id");
+
                     b.Navigation("Order");
 
                     b.Navigation("Product");
+
+                    b.Navigation("Variant");
                 });
 
             modelBuilder.Entity("Core.Entities.Merchant.OrderNumberCounter", b =>
@@ -1455,6 +1645,25 @@ namespace Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Core.Entities.Merchant.ProductVariant", b =>
+                {
+                    b.HasOne("Core.Entities.Merchant.Product", "Product")
+                        .WithMany("Variants")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_variants_products_product_id");
+
+                    b.HasOne("Core.Entities.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_variants_tenants_tenant_id");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Core.Entities.Merchant.ShippingGovernorateFee", b =>
                 {
                     b.HasOne("Core.Entities.Platform.Tenant", null)
@@ -1483,6 +1692,16 @@ namespace Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_shipping_settings_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Core.Entities.Merchant.StoreSettings", b =>
+                {
+                    b.HasOne("Core.Entities.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_settings_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Core.Models.Auth.ApplicationUser", b =>
@@ -1553,6 +1772,11 @@ namespace Infrastructure.Migrations
                         .HasConstraintName("fk_user_tokens_users_user_id");
                 });
 
+            modelBuilder.Entity("Core.Entities.Merchant.Category", b =>
+                {
+                    b.Navigation("Children");
+                });
+
             modelBuilder.Entity("Core.Entities.Merchant.Order", b =>
                 {
                     b.Navigation("Comments");
@@ -1565,6 +1789,8 @@ namespace Infrastructure.Migrations
                     b.Navigation("Images");
 
                     b.Navigation("PriceTiers");
+
+                    b.Navigation("Variants");
                 });
 #pragma warning restore 612, 618
         }

@@ -90,13 +90,12 @@ namespace WebApi.Controllers.Modules.Merchant
         public async Task<IActionResult> GetOverview([FromBody] OrderOverviewFilterModel model)
             => Ok(ApiResponse<OrderOverviewModel>.Success(await _orderService.GetOverviewAsync(model)));
 
-        [Authorize(Roles = UserRoles.Merchant)]
-        [HttpPost("report")]
-        public async Task<IActionResult> GetReport([FromBody] OrderReportFilterModel model)
+        // The orders page's Excel file: the orders of its tab, search and filters (every page)
+        [HttpPost("export")]
+        public async Task<IActionResult> Export([FromBody] OrderFilterParams model, [FromQuery] string? lang)
         {
-            var result = await _orderService.GetReportAsync(model);
-            var apiResponse = ApiResponse<OrderReportModel>.Success(result);
-            return Ok(apiResponse);
+            var file = await _orderService.ExportAsync(model, lang);
+            return File(file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"orders-{DateTime.UtcNow:yyyy-MM-dd}.xlsx");
         }
 
         #region End points of the base controller that orders do not have

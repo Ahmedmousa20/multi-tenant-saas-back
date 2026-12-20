@@ -36,5 +36,11 @@ namespace Core.Entities.Merchant
         public List<ProductImage> Images { get; set; } = new List<ProductImage>();
 
         public List<ProductPriceTier> PriceTiers { get; set; } = new List<ProductPriceTier>();
+
+        // Colour, size...: at most two options (jsonb). Empty = a product without choices.
+        public List<ProductOption> Options { get; set; } = new List<ProductOption>();
+
+        // The combinations of the option values. When there are variants, StockQuantity is their total.
+        public List<ProductVariant> Variants { get; set; } = new List<ProductVariant>();
     }
 }

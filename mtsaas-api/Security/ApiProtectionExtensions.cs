@@ -1,5 +1,6 @@
 using Core.Constants;
 using Core.SharedModels.Response;
+using Core.Tenancy;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Services.Error;
@@ -54,7 +55,7 @@ namespace WebApi.Security
 
         // A small body for every request (JSON forms). The image upload gets its own, bigger limit
         // (see RequestOriginMiddleware.ApplyBodyLimit, which also applies both limits under IIS),
-        // computed from "Uploads:MaxFileSizeMb".
+        // computed from "Uploads:MaxFileSizeMb" and "Uploads:MaxVideoSizeMb".
         private static void AddRequestSizeLimits(IServiceCollection services, IConfiguration configuration)
         {
             var maxBodyBytes = GetMaxBodyBytes(configuration);
@@ -73,8 +74,10 @@ namespace WebApi.Security
 
         public static long GetMaxUploadBodyBytes(IConfiguration configuration)
         {
-            // The image is sent as base64 text in JSON: 4/3 of the file size, plus some room.
-            var maxFileSizeMb = configuration.GetValue<int?>("Uploads:MaxFileSizeMb") ?? 5;
+            // The file (an image or a short video) is sent as base64 text in JSON: 4/3 of the file size, plus some room.
+            var maxFileSizeMb = Math.Max(
+                configuration.GetValue<int?>("Uploads:MaxFileSizeMb") ?? 10,
+                configuration.GetValue<int?>("Uploads:MaxVideoSizeMb") ?? 20);
             return maxFileSizeMb * 1024L * 1024L * 4 / 3 + 64 * 1024;
         }
 
@@ -111,10 +114,11 @@ namespace WebApi.Security
                     RateLimitPartition.GetFixedWindowLimiter("login|" + ClientAddress(httpContext), _ => login));
 
                 // The public "place order" end point: per client address and store.
+                // All storefronts share one host (/store/{slug}), so the store is the resolved tenant, not the host.
                 // Orders per phone number and duplicates are checked in StoreOrderService.
                 options.AddPolicy(RateLimitPolicies.PublicOrders, httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        $"orders|{httpContext.Request.Host.Host}|{ClientAddress(httpContext)}", _ => publicOrders));
+                        $"orders|{httpContext.RequestServices.GetService<ITenantContext>()?.TenantId}|{ClientAddress(httpContext)}", _ => publicOrders));
             });
         }
 

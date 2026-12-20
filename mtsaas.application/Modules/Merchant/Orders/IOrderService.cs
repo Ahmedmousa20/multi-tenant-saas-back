@@ -16,13 +16,19 @@ namespace Services.Modules.Merchant.Orders
         Task<OrderModel> AddCommentAsync(int id, string userId, string text);
         Task DeleteOrderAsync(int id, uint rowVersion);
 
+        // Orders still in the "new" status, optionally only those placed after a moment (the bell of the top bar).
+        Task<int> CountNewOrdersAsync(DateTime? sinceUtc = null);
+
+        // The bell panel: the latest orders still in the "new" status, newest first.
+        Task<List<OrderNotificationModel>> GetLatestNewOrdersAsync(int take);
+
         // Dashboard: number of orders placed today.
         Task<DashboardModel> GetDashboardAsync();
 
         // Overview: orders per status in a date range and orders per day for the chart.
         Task<OrderOverviewModel> GetOverviewAsync(OrderOverviewFilterModel model);
 
-        // Report: number of orders in a date range, optionally for one category.
-        Task<OrderReportModel> GetReportAsync(OrderReportFilterModel model);
+        // The orders page's Excel file: the orders that match the filter, newest first.
+        Task<byte[]> ExportAsync(OrderFilterParams model, string? language);
     }
 }

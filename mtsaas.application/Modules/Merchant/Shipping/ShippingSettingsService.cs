@@ -50,6 +50,7 @@ public class ShippingSettingsService : IShippingSettingsService
         return new ShippingSettingsModel
         {
             DefaultFee = settings?.DefaultFee ?? InitialDefaultFee,
+            FreeShippingForCustomers = settings?.FreeShippingForCustomers ?? false,
             Fees = fees
                 .OrderBy(fee => IndexOf(fee.Governorate))
                 .Select(fee => new ShippingGovernorateFeeModel { Governorate = fee.Governorate, Fee = fee.Fee })
@@ -84,9 +85,12 @@ public class ShippingSettingsService : IShippingSettingsService
 
         var settings = (await _settingsRepository.GetAllAsync()).FirstOrDefault();
         if (settings is null)
-            await _settingsRepository.AddAsync(new ShippingSettings { DefaultFee = defaultFee });
+            await _settingsRepository.AddAsync(new ShippingSettings { DefaultFee = defaultFee, FreeShippingForCustomers = model.FreeShippingForCustomers });
         else
+        {
             settings.DefaultFee = defaultFee;
+            settings.FreeShippingForCustomers = model.FreeShippingForCustomers;
+        }
 
         var existing = (await _feeRepository.GetAllAsync()).ToDictionary(fee => fee.Governorate);
         foreach (var (governorate, row) in existing)

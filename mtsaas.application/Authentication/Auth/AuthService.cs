@@ -13,7 +13,7 @@ using Services.Tenancy;
 namespace Services.Authentication.Auth
 {
     // One login for everyone, on the platform (admin) host: the platform owner, and merchants with their staff.
-    // The store of a merchant account comes from the account. Store subdomains are storefront only: no login there.
+    // The store of a merchant account comes from the account. Storefronts (/store/{slug}) are public only: no login there.
     public class AuthService : IAuthService
     {
         private readonly UserManager<ApplicationUser> _userManager;

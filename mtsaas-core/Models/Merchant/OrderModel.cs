@@ -27,6 +27,9 @@ namespace Core.Models.Merchant
         public int Id { get; set; }
         public int ProductId { get; set; }
         public string ProductName { get; set; } = string.Empty;
+        public int? VariantId { get; set; }
+        // "أحمر / XL", copied when the line was made
+        public string? VariantName { get; set; }
         public decimal UnitPrice { get; set; }
         public int Quantity { get; set; }
         public int? DeliveredQuantity { get; set; }
@@ -54,18 +57,5 @@ namespace Core.Models.Merchant
     public class DashboardModel
     {
         public int TodayOrdersCount { get; set; }
-    }
-
-    // Days are days of the configured time zone (App:TimeZone). Both ends are included.
-    public class OrderReportFilterModel
-    {
-        public DateOnly? DateFrom { get; set; }
-        public DateOnly? DateTo { get; set; }
-        public int? CategoryId { get; set; }
-    }
-
-    public class OrderReportModel
-    {
-        public int OrdersCount { get; set; }
     }
 }

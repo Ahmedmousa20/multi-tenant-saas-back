@@ -17,10 +17,12 @@ using Services.Certificates;
 using Services.Error;
 using Services.FileUpload;
 using Services.Mapping;
+using Services.Modules.Merchant.Notifications;
 using Services.Seed;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using WebApi.Hubs;
 using WebApi.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -73,6 +75,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddApiProtection(builder.Configuration);
 
 builder.Services.AddMemoryCache();
+
+// Live notifications of the dashboard (SignalR hub at /api/hubs/notifications), with the same snake_case names as the REST API.
+// The connections live in the memory of this server: with several API instances behind a load balancer,
+// add a backplane (for example .AddStackExchangeRedis(...)) so every instance hears every order.
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options => options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
+builder.Services.AddSingleton<IOrderNotifier, SignalROrderNotifier>();
 // Middleware to handle forbidden responses from unauthorized requests
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, CustomAuthorizationMiddlewareResultHandler>();
 
@@ -178,6 +187,8 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 // Uploaded product images: /uploads/{tenant_id}/{file_name}
+// With Storage:Provider = R2 the browser loads them from R2 (Storage:PublicBaseUrl) instead.
+// Every image address then points to R2, so files uploaded before the move must be copied into the bucket (same {tenant_id}/{file_name} keys).
 var uploadsRootPath = UploadPaths.GetRootPath(app.Configuration, app.Environment.ContentRootPath);
 Directory.CreateDirectory(uploadsRootPath);
 app.UseStaticFiles(new StaticFileOptions
@@ -197,9 +208,14 @@ app.UseMiddleware<TenantAccessMiddleware>();
 app.UseAuthorization();
 app.MapGet("/healthcheck", () => true);
 app.MapControllers();
+app.MapHub<NotificationsHub>(NotificationsHub.Path, options =>
+{
+    // An expired access token closes the connection: the browser reconnects and JwtCookieMiddleware renews the token
+    options.CloseOnAuthenticationExpiration = true;
+});
 
 // The Angular build is served from wwwroot (same origin as the API). Every address that is not a file,
-// an API call or the product page (/p/{id}, StorePagesController) opens index.html and Angular routes it.
+// an API call or the product page (/store/{store}/p/{id}, StorePagesController) opens index.html and Angular routes it.
 app.MapFallback(async context =>
 {
     var indexFile = app.Environment.WebRootFileProvider.GetFileInfo("index.html");

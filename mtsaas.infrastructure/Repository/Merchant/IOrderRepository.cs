@@ -20,5 +20,8 @@ namespace Infrastructure.Interfaces.Merchant
 
         // The lines of one product in orders created in [fromUtc, toUtc).
         Task<List<ProductOrderFact>> GetProductFactsAsync(int productId, DateTime? fromUtc, DateTime? toUtc);
+
+        // The latest orders still in the "new" status, newest first (the bell panel of the dashboard).
+        Task<List<OrderNotificationModel>> GetLatestNewOrdersAsync(int take);
     }
 }
