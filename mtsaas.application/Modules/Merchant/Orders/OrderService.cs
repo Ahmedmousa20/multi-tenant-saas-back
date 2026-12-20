@@ -59,6 +59,14 @@ namespace Services.Modules.Merchant.Orders
             }
         }
 
+        public Task<int> CountNewOrdersAsync(DateTime? sinceUtc = null)
+            => sinceUtc is DateTime since
+                ? _repository.CountAsync(o => o.Status == OrderStatuses.New && o.CreatedAt > since)
+                : _repository.CountAsync(o => o.Status == OrderStatuses.New);
+
+        public Task<List<OrderNotificationModel>> GetLatestNewOrdersAsync(int take)
+            => _repository.GetLatestNewOrdersAsync(Math.Clamp(take, 1, 50));
+
         public async Task<DashboardModel> GetDashboardAsync()
         {
             try

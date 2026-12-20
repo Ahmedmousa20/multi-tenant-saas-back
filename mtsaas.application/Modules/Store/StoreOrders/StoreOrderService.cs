@@ -8,7 +8,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Services.Error;
 using Services.Helper;
+using Core.Models.Merchant;
 using Services.Modules.Merchant.ActivityLogs;
+using Services.Modules.Merchant.Notifications;
 using Services.Modules.Merchant.Shipping;
 using Services.Security;
 
@@ -24,6 +26,7 @@ namespace Services.Modules.Store.StoreOrders
         private readonly ICaptchaVerifier _captcha;
         private readonly IConfiguration _configuration;
         private readonly ILogger<StoreOrderService> _logger;
+        private readonly IOrderNotifier _notifier;
 
         public StoreOrderService(
             IOrderRepository orderRepository,
@@ -33,8 +36,10 @@ namespace Services.Modules.Store.StoreOrders
             IActivityLogService activityLog,
             ICaptchaVerifier captcha,
             IConfiguration configuration,
-            ILogger<StoreOrderService> logger)
+            ILogger<StoreOrderService> logger,
+            IOrderNotifier notifier)
         {
+            _notifier = notifier;
             _captcha = captcha;
             _configuration = configuration;
             _logger = logger;
@@ -153,6 +158,21 @@ namespace Services.Modules.Store.StoreOrders
 
                 await _orderRepository.AddWithOrderNumberAsync(order);
                 await _activityLog.LogStoreOrderAsync(order);
+
+                // The store's open dashboards hear about it at once (a repeated order above is not announced again)
+                if (_tenantContext.TenantId is int tenantId)
+                {
+                    await _notifier.PublishAsync(tenantId, new OrderNotificationModel
+                    {
+                        OrderId = order.Id,
+                        OrderNumber = order.OrderNumber,
+                        CustomerName = order.CustomerName,
+                        ProductName = lines.Count == 1 ? lines[0].ProductName : $"{lines[0].ProductName} +{lines.Count - 1}",
+                        Quantity = lines.Sum(line => line.Quantity),
+                        TotalAmount = order.TotalAmount,
+                        CreatedAt = order.CreatedAt
+                    });
+                }
 
                 return ToConfirmation(order);
             }

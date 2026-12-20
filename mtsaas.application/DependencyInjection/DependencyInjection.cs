@@ -93,6 +93,7 @@ public static class DependencyInjection
         services.AddScoped<IShippingSettingsService, ShippingSettingsService>();
         services.AddScoped<IStoreSettingsService, StoreSettingsService>();
         services.AddScoped<IStaffService, StaffService>();
+        // IOrderNotifier (live notifications of the dashboard) is registered by the API, which owns the SignalR hub
         #endregion
 
         #region Store
